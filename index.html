@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paint Forge</title>
+    <meta name="theme-color" content="#f4f1e8" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Paint Forge" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="preload" href="cinzel.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="paints.js" defer></script>
+    <script src="app.js" defer></script>
+    <script>
+      if ("serviceWorker" in navigator)
+        addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div>
+          <h1>Paint Forge</h1>
+          <p>Citadel-first color library & scheme planner</p>
+        </div>
+        <button id="theme" aria-label="Toggle theme">◐</button>
+      </header>
+      <nav>
+        <button data-tab="library" class="active">Library</button
+        ><button data-tab="owned">My Paints <span id="ownedCount"></span></button
+        ><button data-tab="schemes">Schemes</button><button data-tab="backup">Backup</button>
+      </nav>
+      <main>
+        <section id="library" class="tab active">
+          <div class="controls">
+            <input id="search" type="search" placeholder="Search paint or alternative…" /><select id="type">
+              <option value="">All paint types</option></select
+            ><select id="family">
+              <option value="">All colors</option></select
+            ><label class="check"><input id="ownedOnly" type="checkbox" /> Owned only</label>
+          </div>
+          <p id="status" class="status"></p>
+          <div class="legend">
+            <span><i class="tb tb-Base">B</i>Base</span><span><i class="tb tb-Layer">L</i>Layer</span
+            ><span><i class="tb tb-Shade">S</i>Shade</span><span><i class="tb tb-Contrast">C</i>Contrast</span
+            ><span><i class="tb tb-Dry">D</i>Dry</span>
+          </div>
+          <div id="grid"></div>
+        </section>
+        <section id="owned" class="tab">
+          <h2>My Paints</h2>
+          <p class="muted">
+            Tap a paint in the library and mark it owned. Quantities are tracked in the paint detail.
+          </p>
+          <div id="ownedGrid" class="tilegrid"></div>
+        </section>
+        <section id="schemes" class="tab">
+          <div class="schemeHead">
+            <div>
+              <h2>Paint Schemes</h2>
+              <p class="muted">Create separate palettes for models, units, or armies.</p>
+            </div>
+            <button id="newScheme" class="primary">+ New scheme</button>
+          </div>
+          <div id="schemeList"></div>
+        </section>
+        <section id="backup" class="tab">
+          <h2>Backup & transfer</h2>
+          <p class="muted">
+            This app stores data in this browser. Export a backup before clearing browser data or moving
+            phones.
+          </p>
+          <div class="backup">
+            <button id="export" class="primary">Export JSON</button
+            ><label class="import"
+              >Import JSON<input id="import" type="file" accept="application/json" /></label
+            ><button id="reset" class="danger">Reset saved data</button>
+          </div>
+          <h3>Install on phone</h3>
+          <ol>
+            <li><b>iPhone:</b> in Safari, Share → Add to Home Screen.</li>
+            <li><b>Android:</b> in Chrome, ⋮ → Install app.</li>
+            <li>Once installed, it also works offline.</li>
+          </ol>
+          <p class="note">
+            Color swatches and matches are approximate. Test on a spare model; finish, opacity, and batch
+            variation matter.
+          </p>
+        </section>
+      </main>
+      <div id="modal" class="modal" aria-hidden="true">
+        <div class="sheet">
+          <button id="close" class="close">×</button>
+          <div id="detail"></div>
+        </div>
+      </div>
+      <div id="schemeModal" class="modal" aria-hidden="true">
+        <form id="schemeForm" class="sheet">
+          <button type="button" class="close" id="closeScheme">×</button>
+          <h2>New paint scheme</h2>
+          <label
+            >Name<input
+              id="schemeName"
+              required
+              maxlength="60"
+              placeholder="e.g., Salamanders Intercessors" /></label
+          ><label
+            >Notes<textarea
+              id="schemeNotes"
+              maxlength="500"
+              placeholder="Armor, leather, lenses, basing…"
+            ></textarea></label
+          ><button class="primary" type="submit">Create scheme</button>
+        </form>
+      </div>
+      <div id="toast" aria-live="polite"></div>
+    </div>
+  </body>
+</html>
