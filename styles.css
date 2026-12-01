@@ -1196,3 +1196,59 @@ select::-ms-expand {
     transform 0.2s ease,
     visibility 0s;
 }
+.chipGroup {
+  margin: 14px 0 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-family: "PFCinzel", Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.chipGroup span {
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.chipEmpty {
+  margin-top: 10px;
+}
+
+/* Library filters: "Owned only" and Select share one row. */
+.controls {
+  grid-template-columns: 2fr 1fr 1fr auto;
+  align-items: center;
+}
+.filterRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.controls .check {
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.controls .check input {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+#library .status {
+  margin: 0 0 8px;
+}
+@media (max-width: 650px) {
+  .controls {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filterRow {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}

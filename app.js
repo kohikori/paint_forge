@@ -443,22 +443,58 @@
   }
 
   // ---------- Schemes ----------
+  // Group a scheme's paints by paint type, then order each group by colour family and lightness,
+  // the same way the Library is ordered. Other-brand paints take the type of the Citadel paint they
+  // are an alternative to; unlinked ones go in "Other brands".
+  function hexLum(hex) {
+    const n = parseInt(String(hex).slice(1), 16);
+    return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  }
+  function sortKey(it) {
+    if (it.p) return { type: it.p.type, fam: it.p.family, lum: it.p.lum, hue: it.p.hue };
+    const c = it.custom;
+    const lp = c.link != null && PAINTS.find((x) => x.id === c.link);
+    return { type: lp ? lp.type : "Other brands", fam: c.family, lum: hexLum(c.hex), hue: 0 };
+  }
+  function groupScheme(items) {
+    const order = [...types, "Other brands"];
+    const keyed = items.map((it) => ({ it, k: sortKey(it) }));
+    return order
+      .map((t) => ({
+        type: t,
+        list: keyed
+          .filter((x) => x.k.type === t)
+          .sort(
+            (a, b) =>
+              fi(a.k.fam) - fi(b.k.fam) ||
+              a.k.lum - b.k.lum ||
+              a.k.hue - b.k.hue ||
+              (a.it.p ? 0 : 1) - (b.it.p ? 0 : 1) ||
+              a.it.name.localeCompare(b.it.name),
+          )
+          .map((x) => x.it),
+      }))
+      .filter((g) => g.list.length);
+  }
+  function chipHtml(it, s) {
+    return `<div class="chip"><button type="button" class="chipOpen" data-ref="${it.ref}"><div class="swatch" style="background:${it.bg || it.hex}"></div>${esc(it.name)}<small>${it.brand === "Citadel" ? "Citadel" : esc(it.brand)}</small></button><button type="button" class="chipRemove" data-ref="${it.ref}" data-scheme="${s.id}" aria-label="Remove ${esc(it.name)} from ${esc(s.name)}">×</button></div>`;
+  }
   function renderSchemes() {
     let el = $("#schemeList");
     el.innerHTML = state.schemes.length
       ? state.schemes
           .map((s) => {
             const items = s.paints.map(lookup).filter(Boolean);
-            return `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div><div class="chips">${
+            return `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div>${
               items.length
-                ? items
+                ? groupScheme(items)
                     .map(
-                      (it) =>
-                        `<div class="chip"><button type="button" class="chipOpen" data-ref="${it.ref}"><div class="swatch" style="background:${it.bg || it.hex}"></div>${esc(it.name)}<small>${it.brand === "Citadel" ? "Citadel" : esc(it.brand)}</small></button><button type="button" class="chipRemove" data-ref="${it.ref}" data-scheme="${s.id}" aria-label="Remove ${esc(it.name)} from ${esc(s.name)}">×</button></div>`,
+                      (g) =>
+                        `<h4 class="chipGroup">${g.type} <span>${g.list.length}</span></h4><div class="chips">${g.list.map((it) => chipHtml(it, s)).join("")}</div>`,
                     )
                     .join("")
-                : '<span class="muted">Add paints from a paint\'s detail, or use Select in the Library or My Paints.</span>'
-            }</div></article>`;
+                : '<p class="muted chipEmpty">Add paints from a paint\'s detail, or use Select in the Library or My Paints.</p>'
+            }</article>`;
           })
           .join("")
       : '<p class="muted">No schemes yet.</p>';
