@@ -1,15 +1,24 @@
 (() => {
   const root = document.querySelector("#app");
   const K = "paintForgeState1";
-  const blank = () => ({ owned: {}, schemes: [], dark: false });
+  const blank = () => ({ owned: {}, custom: [], schemes: [], dark: false });
+
+  // Older backups have no `custom` list; fill it in so they keep working.
+  function normalise(x) {
+    if (!x || typeof x !== "object" || !x.owned || !Array.isArray(x.schemes)) return null;
+    if (!Array.isArray(x.custom)) x.custom = [];
+    x.schemes.forEach((s) => {
+      if (!Array.isArray(s.paints)) s.paints = [];
+    });
+    return x;
+  }
   let state;
   try {
-    state = JSON.parse(localStorage.getItem(K)) || blank();
-    if (!state.owned || !Array.isArray(state.schemes)) state = blank();
+    state = normalise(JSON.parse(localStorage.getItem(K))) || blank();
   } catch (e) {
     state = blank();
   }
-  let selected = null;
+
   const $ = (s) => root.querySelector(s),
     $$ = (s) => [...root.querySelectorAll(s)];
   const save = () => {
@@ -20,13 +29,24 @@
     }
     renderAll();
   };
+  let toastTimer;
   const toast = (m) => {
     const t = $("#toast");
     t.textContent = m;
     t.style.display = "block";
-    setTimeout(() => (t.style.display = "none"), 1700);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.style.display = "none"), 1900);
   };
+  const uid = () =>
+    crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  function esc(s) {
+    return String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    );
+  }
   if (state.dark) document.body.classList.add("dark");
+
   const families = [
       "Red",
       "Pink",
@@ -49,19 +69,96 @@
     types = ["Base", "Layer", "Shade", "Contrast", "Metallic", "Dry"];
   families.forEach((x) => $("#family").insertAdjacentHTML("beforeend", `<option>${x}</option>`));
   types.forEach((x) => $("#type").insertAdjacentHTML("beforeend", `<option>${x}</option>`));
-  function filtered() {
-    let q = $("#search").value.toLowerCase(),
-      f = $("#family").value,
-      t = $("#type").value,
-      o = $("#ownedOnly").checked;
-    return PAINTS.filter(
-      (p) =>
-        (!q || [p.name, ...Object.values(p.alts)].join(" ").toLowerCase().includes(q)) &&
-        (!f || p.family === f) &&
-        (!t || p.type === t) &&
-        (!o || state.owned[p.id]),
+
+  // ---------- Other brands ----------
+  const BRANDS = [
+    ["Army Painter Fanatic", "AP"],
+    ["Army Painter Speedpaint", "SP"],
+    ["Vallejo Game Color", "VG"],
+    ["Vallejo Model Color", "VM"],
+    ["Vallejo Xpress", "VX"],
+    ["Pro Acryl", "PA"],
+    ["Two Thin Coats", "2T"],
+    ["AK 3rd Gen", "AK"],
+    ["Scale75", "75"],
+    ["Reaper", "RM"],
+    ["Other", "?"],
+  ];
+  const brandAbbr = (b) => (BRANDS.find((x) => x[0] === b) || ["", "?"])[1];
+  const norm = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/\(.*?\)/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  // Every alternative named in the data, by brand, pointing back to its Citadel paint.
+  const KNOWN = {};
+  PAINTS.forEach((p) =>
+    Object.entries(p.alts || {}).forEach(([b, n]) => {
+      if (!n) return;
+      (KNOWN[b] = KNOWN[b] || new Map());
+      if (!KNOWN[b].has(n)) KNOWN[b].set(n, p);
+    }),
+  );
+  const customRef = (c) => "c:" + c.id;
+  const findCustom = (brand, name) =>
+    state.custom.find((c) => c.brand === brand && norm(c.name) === norm(name));
+  // Does the user own a non-Citadel paint listed as an alternative to Citadel paint p?
+  function altOwned(p) {
+    return state.custom.some(
+      (c) =>
+        c.qty > 0 &&
+        (c.link === p.id || (p.alts && p.alts[c.brand] && norm(p.alts[c.brand]) === norm(c.name))),
     );
   }
+
+  // A "ref" is a Citadel paint id (number) or "c:<id>" for another brand.
+  const parseRef = (s) => (/^c:/.test(s) ? s : +s);
+  function lookup(ref) {
+    if (typeof ref === "string") {
+      const c = state.custom.find((x) => customRef(x) === ref);
+      return c && { ref, custom: c, name: c.name, hex: c.hex, bg: null, brand: c.brand };
+    }
+    const p = PAINTS.find((x) => x.id === ref);
+    return p && { ref, p, name: p.name, hex: p.hex, bg: p.bg, brand: "Citadel" };
+  }
+  function openRef(ref) {
+    typeof ref === "string" ? openCustom(ref.slice(2)) : openPaint(ref);
+  }
+
+  // ---------- Modals ----------
+  const stack = [];
+  function openModal(id) {
+    const m = $("#" + id);
+    m.classList.add("open");
+    m.setAttribute("aria-hidden", "false");
+    const b = m.querySelector(".sheetBody");
+    if (b) b.scrollTop = 0;
+    const i = stack.indexOf(id);
+    if (i > -1) stack.splice(i, 1);
+    stack.push(id); // newest modal always sits on top
+    stack.forEach((x, k) => ($("#" + x).style.zIndex = 20 + k * 2));
+  }
+  function closeModal(id) {
+    const m = $("#" + id);
+    m.classList.remove("open");
+    m.setAttribute("aria-hidden", "true");
+    const i = stack.indexOf(id);
+    if (i > -1) stack.splice(i, 1);
+  }
+  $$(".modal").forEach((m) => {
+    m.addEventListener("click", (e) => {
+      if (e.target === m) closeModal(m.id);
+    });
+    m.querySelectorAll(".close").forEach((b) => (b.onclick = () => closeModal(m.id)));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (stack.length) closeModal(stack[stack.length - 1]);
+    else if (selecting) stopSelecting();
+  });
+
+  // ---------- Tiles ----------
   function txtTone(p) {
     let cs = (p.bg || "").match(/#[0-9A-Fa-f]{6}/g) || [p.hex];
     if (p.type === "Metallic") cs = [p.hex];
@@ -76,40 +173,52 @@
       }, 0) / cs.length;
     return L > 0.5 ? "onLight" : "onDark";
   }
+  const selMark = (ref) => (selected.has(ref) ? " sel" : "");
   function tile(p) {
-    return `<button class="paint ${txtTone(p)}" data-id="${p.id}" style="background:${p.bg || p.hex}" aria-label="${p.name}"><b>${p.name}</b><span class="tb tb-${p.range}" title="${p.range}${p.type === "Metallic" ? " (metallic)" : ""}">${p.range[0]}</span>${state.owned[p.id] ? '<span class="ownedMark">✓</span>' : ""}</button>`;
+    const mark = state.owned[p.id]
+      ? '<span class="ownedMark" title="Owned">✓</span>'
+      : altOwned(p)
+        ? '<span class="ownedMark alt" title="You own an alternative">≈</span>'
+        : "";
+    return `<button class="paint ${txtTone(p)}${selMark(p.id)}" data-ref="${p.id}" style="background:${p.bg || p.hex}" aria-label="${esc(p.name)}"><b>${esc(p.name)}</b><span class="tb tb-${p.range}" title="${p.range}${p.type === "Metallic" ? " (metallic)" : ""}">${p.range[0]}</span>${mark}<span class="selTick">✓</span></button>`;
   }
-  function bindTiles() {
-    $$(".paint").forEach((b) => (b.onclick = () => openPaint(+b.dataset.id)));
+  function customTile(c) {
+    const ref = customRef(c);
+    return `<button class="paint custom ${txtTone({ hex: c.hex })}${selMark(ref)}" data-ref="${ref}" style="background:${c.hex}" aria-label="${esc(c.name)}, ${esc(c.brand)}"><b>${esc(c.name)}</b><span class="tb tb-brand" title="${esc(c.brand)}">${brandAbbr(c.brand)}</span>${c.qty > 0 ? '<span class="ownedMark" title="Owned">✓</span>' : ""}<span class="selTick">✓</span></button>`;
   }
+  function bindTiles(scope) {
+    scope.querySelectorAll(".paint").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const ref = parseRef(b.dataset.ref);
+          if (selecting) toggleSelect(ref, b);
+          else openRef(ref);
+        }),
+    );
+  }
+
+  // ---------- Library ----------
+  function filtered() {
+    let q = $("#search").value.toLowerCase(),
+      f = $("#family").value,
+      t = $("#type").value,
+      o = $("#ownedOnly").checked;
+    return PAINTS.filter(
+      (p) =>
+        (!q || [p.name, ...Object.values(p.alts)].join(" ").toLowerCase().includes(q)) &&
+        (!f || p.family === f) &&
+        (!t || p.type === t) &&
+        (!o || state.owned[p.id] || altOwned(p)),
+    );
+  }
+  const fi = (f) => {
+    let k = families.indexOf(f);
+    return k < 0 ? 99 : k;
+  };
   function renderLibrary() {
     let ps = filtered();
     $("#status").textContent = `${ps.length} paints shown · ${PAINTS.length} current Citadel paints`;
-    const typeOrder = ["Base", "Layer", "Shade", "Contrast", "Metallic", "Dry"];
-    const fam = [
-      "Red",
-      "Pink",
-      "Purple",
-      "Blue",
-      "Teal",
-      "Green",
-      "Yellow",
-      "Orange",
-      "Flesh",
-      "Brown",
-      "Bone",
-      "White",
-      "Grey",
-      "Black",
-      "Silver",
-      "Gold",
-      "Bronze",
-    ];
-    const fi = (f) => {
-      let k = fam.indexOf(f);
-      return k < 0 ? 99 : k;
-    };
-    $("#grid").innerHTML = typeOrder
+    $("#grid").innerHTML = types
       .map((t) => {
         let tp = ps
           .filter((p) => p.type === t)
@@ -118,8 +227,10 @@
         return `<section class="typeGroup"><h2 class="typeTitle">${t} <span class="cnt">${tp.length}</span></h2><div class="chromaticRing">${tp.map(tile).join("")}</div></section>`;
       })
       .join("");
-    bindTiles();
+    bindTiles($("#grid"));
   }
+
+  // ---------- Citadel paint detail ----------
   function noAlt(p) {
     let msg =
       p.range === "Contrast"
@@ -129,16 +240,25 @@
           : "Not listed on the Army Painter or Two Thin Coats conversion charts, and I found no measured-colour match within ΔE 5 in the brands you use.";
     return `<div class="noalt"><b>No compelling alternative</b>${msg} You may need to keep buying the Citadel pot or mix your own.</div>`;
   }
-  function openPaint(id) {
-    selected = PAINTS.find((p) => p.id === id);
+  const schemesWith = (ref) => state.schemes.filter((s) => s.paints.includes(ref));
+  function schemeBtnLabel(ref) {
+    const n = schemesWith(ref).length;
+    return `Add to scheme<small>${n ? `In ${n} scheme${n > 1 ? "s" : ""}` : "Not in a scheme yet"}</small>`;
+  }
+  let current = null;
+  // refresh=true updates an already-open detail in place without bringing it to the front.
+  function openPaint(id, refresh) {
+    const p = PAINTS.find((x) => x.id === id);
+    if (!p) return;
+    current = id;
     let q = state.owned[id] || 0;
-    let options = Object.entries(selected.alts).filter((x) => x[1]);
+    let options = Object.entries(p.alts).filter((x) => x[1]);
     $("#detail").innerHTML =
-      `<div class="hero ${txtTone(selected)}" style="background:${selected.bg || selected.hex}"><h2>${selected.name}</h2></div><div class="badges"><span class="badge">Citadel ${selected.range}${selected.type === "Metallic" ? " (metallic)" : ""}</span><span class="badge">${selected.family}</span><span class="badge">${selected.hex}</span><span class="badge ver-official">Official swatch</span></div><p class="muted swnote">${selected.note}</p><h3>Closest alternatives</h3>${selected.twin ? `<p class="twin">Same official colour as <b>${selected.twin}</b>. These are that paint's alternatives. They aren't drybrush formulas, so let them thicken on the palette first.</p>` : ""}<div class="alts">${
+      `<div class="hero ${txtTone(p)}" style="background:${p.bg || p.hex}"><h2>${esc(p.name)}</h2></div><div class="badges"><span class="badge">Citadel ${p.range}${p.type === "Metallic" ? " (metallic)" : ""}</span><span class="badge">${p.family}</span><span class="badge">${p.hex}</span><span class="badge ver-official">Official swatch</span></div><p class="muted swnote">${esc(p.note)}</p><h3>Closest alternatives</h3>${p.twin ? `<p class="twin">Same official colour as <b>${esc(p.twin)}</b>. These are that paint's alternatives. They aren't drybrush formulas, so let them thicken on the palette first.</p>` : ""}<div class="alts">${
         options.length
           ? options
               .map(([b, n]) => {
-                let sr = (selected.asrc || {})[b] || "";
+                let sr = (p.asrc || {})[b] || "";
                 let cls = /^Official/.test(sr)
                   ? "src-off"
                   : /ΔE|Painter-verified/.test(sr)
@@ -146,14 +266,19 @@
                     : /^Same/.test(sr)
                       ? "src-twin"
                       : "src-com";
-                return `<div class="alt"><b>${b}</b>${n}<span class="src ${cls}">${sr}</span></div>`;
+                const mine = findCustom(b, n);
+                const own = mine
+                  ? `<button type="button" class="ownAlt owned" data-open="${mine.id}">✓ In My Paints</button>`
+                  : `<button type="button" class="ownAlt" data-brand="${esc(b)}" data-name="${esc(n)}">+ I own this</button>`;
+                return `<div class="alt"><div class="altText"><b>${esc(b)}</b>${esc(n)}<span class="src ${cls}">${esc(sr)}</span></div>${own}</div>`;
               })
               .join("")
-          : noAlt(selected)
-      }</div><div class="actions"><div class="qty"><button id="minus">−</button><b>${q} owned</b><button id="plus">+</button></div><select id="addTo"><option value="">Add to scheme…</option>${state.schemes.map((s) => `<option value="${s.id}">${s.name}</option>`).join("")}</select></div><p class="muted">Official picks are each brand's own judgement by eye. ΔE is a screen-colour distance: under 3 looks the same, 3–5 is close. Always test on a spare model.</p>`;
-    $("#modal").classList.add("open");
-    $("#modal").setAttribute("aria-hidden", "false");
-    $("#modal .sheetBody").scrollTop = 0;
+          : noAlt(p)
+      }</div><div class="actions"><div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="addTo" class="schemeBtn">${schemeBtnLabel(id)}</button></div><p class="muted">Official picks are each brand's own judgement by eye. ΔE is a screen-colour distance: under 3 looks the same, 3–5 is close. Always test on a spare model.</p>`;
+    const keep = $("#modal .sheetBody").scrollTop;
+    const wasOpen = $("#modal").classList.contains("open");
+    if (!(refresh && wasOpen)) openModal("modal");
+    if (wasOpen) $("#modal .sheetBody").scrollTop = keep;
     $("#minus").onclick = () => {
       if (q > 0) {
         state.owned[id] = --q;
@@ -167,46 +292,187 @@
       save();
       openPaint(id);
     };
-    $("#addTo").onchange = (e) => {
-      let s = state.schemes.find((x) => x.id === e.target.value);
-      if (s && !s.paints.includes(id)) {
-        s.paints.push(id);
-        save();
-        toast("Added to scheme");
-      }
-      e.target.value = "";
+    $("#addTo").onclick = () => openPicker([id]);
+    $$("#detail .ownAlt").forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (b.dataset.open) return openCustom(b.dataset.open);
+          state.custom.push({
+            id: uid(),
+            brand: b.dataset.brand,
+            name: b.dataset.name,
+            hex: p.hex,
+            family: p.family,
+            qty: 1,
+            notes: "",
+            link: p.id,
+          });
+          save();
+          toast(`Logged ${b.dataset.name}`);
+          openPaint(id);
+        }),
+    );
+  }
+
+  // ---------- Other-brand paint editor ----------
+  BRANDS.forEach(([b]) => $("#cBrand").insertAdjacentHTML("beforeend", `<option>${esc(b)}</option>`));
+  families.forEach((f) => $("#cFamily").insertAdjacentHTML("beforeend", `<option>${f}</option>`));
+  let editing = null; // id of the custom paint being edited, or null for a new one
+  let draftLink = null;
+  function fillNames() {
+    const m = KNOWN[$("#cBrand").value];
+    $("#cNames").innerHTML = m ? [...m.keys()].sort().map((n) => `<option value="${esc(n)}">`).join("") : "";
+  }
+  function updatePreview() {
+    const hex = $("#cHex").value;
+    $("#cHexText").textContent = hex;
+    const pv = $("#customPreview");
+    pv.style.background = hex;
+    pv.className = "customPreview " + txtTone({ hex });
+    $("#customPreviewName").textContent = $("#cName").value.trim() || "New paint";
+  }
+  function showLink() {
+    const p = draftLink != null && PAINTS.find((x) => x.id === draftLink);
+    $("#cLink").innerHTML = p
+      ? `Listed as an alternative to Citadel <button type="button" class="linkBtn" data-id="${p.id}">${esc(p.name)}</button>`
+      : "";
+    const lb = $("#cLink .linkBtn");
+    if (lb) lb.onclick = () => openPaint(+lb.dataset.id);
+  }
+  function matchKnown() {
+    const m = KNOWN[$("#cBrand").value];
+    const name = $("#cName").value;
+    let hit = null;
+    if (m) for (const [n, p] of m) if (norm(n) === norm(name)) hit = p;
+    if (hit) {
+      draftLink = hit.id;
+      $("#cHex").value = hit.hex.toLowerCase();
+      $("#cFamily").value = hit.family;
+    } else if (!editing) draftLink = null;
+    showLink();
+    updatePreview();
+  }
+  function openCustom(id, preset) {
+    const c = id ? state.custom.find((x) => x.id === id) : null;
+    if (id && !c) return;
+    editing = c ? c.id : null;
+    const d = c || Object.assign({ brand: BRANDS[0][0], name: "", hex: "#7a6a55", family: "Brown", qty: 1, notes: "", link: null }, preset || {});
+    $("#customTitle").textContent = c ? "Edit paint" : "Add paint";
+    $("#cBrand").value = d.brand;
+    fillNames();
+    $("#cName").value = d.name;
+    $("#cHex").value = d.hex.toLowerCase();
+    $("#cFamily").value = d.family || "Brown";
+    $("#cQty").value = d.qty;
+    $("#cNotes").value = d.notes || "";
+    draftLink = d.link ?? null;
+    showLink();
+    updatePreview();
+    $("#cScheme").style.display = c ? "" : "none";
+    $("#cDelete").style.display = c ? "" : "none";
+    $("#cScheme").innerHTML = c ? schemeBtnLabel(customRef(c)) : "";
+    openModal("customModal");
+  }
+  $("#cBrand").onchange = () => {
+    fillNames();
+    matchKnown();
+  };
+  $("#cName").addEventListener("input", matchKnown);
+  $("#cHex").addEventListener("input", updatePreview);
+  $("#addCustom").onclick = () => openCustom(null);
+  $("#customForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#cName").value.trim();
+    if (!name) return;
+    const brand = $("#cBrand").value;
+    const dupe = findCustom(brand, name);
+    if (dupe && dupe.id !== editing) {
+      toast("Already in My Paints, opening it");
+      return openCustom(dupe.id);
+    }
+    const data = {
+      brand,
+      name,
+      hex: $("#cHex").value,
+      family: $("#cFamily").value,
+      qty: Math.max(0, Math.min(99, parseInt($("#cQty").value, 10) || 0)),
+      notes: $("#cNotes").value.trim(),
+      link: draftLink,
     };
-  }
+    if (editing) Object.assign(state.custom.find((x) => x.id === editing), data);
+    else state.custom.push(Object.assign({ id: uid() }, data));
+    closeModal("customModal");
+    save();
+    if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
+    toast(editing ? "Paint updated" : "Paint added");
+  };
+  $("#cScheme").onclick = () => editing && openPicker(["c:" + editing]);
+  $("#cDelete").onclick = () => {
+    if (!editing || !confirm("Delete this paint? It will also be removed from your schemes.")) return;
+    const ref = "c:" + editing;
+    state.custom = state.custom.filter((x) => x.id !== editing);
+    state.schemes.forEach((s) => (s.paints = s.paints.filter((r) => r !== ref)));
+    closeModal("customModal");
+    save();
+    if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
+    toast("Paint deleted");
+  };
+
+  // ---------- My Paints ----------
   function renderOwned() {
-    let ps = PAINTS.filter((p) => state.owned[p.id]);
-    $("#ownedCount").textContent = ps.length ? `(${ps.length})` : "";
-    $("#ownedGrid").innerHTML = ps.length
-      ? ps.map(tile).join("")
-      : '<p class="muted">No paints logged yet.</p>';
-    bindTiles();
+    const cit = PAINTS.filter((p) => state.owned[p.id]).sort(
+      (a, b) => fi(a.family) - fi(b.family) || a.lum - b.lum,
+    );
+    const others = state.custom
+      .slice()
+      .sort((a, b) => a.brand.localeCompare(b.brand) || fi(a.family) - fi(b.family) || a.name.localeCompare(b.name));
+    const total = cit.length + others.length;
+    $("#ownedCount").textContent = total ? `(${total})` : "";
+    let html = "";
+    if (cit.length)
+      html += `<section class="typeGroup"><h2 class="typeTitle">Citadel <span class="cnt">${cit.length}</span></h2><div class="tilegrid">${cit.map(tile).join("")}</div></section>`;
+    const brands = [...new Set(others.map((c) => c.brand))];
+    brands.forEach((b) => {
+      const list = others.filter((c) => c.brand === b);
+      html += `<section class="typeGroup"><h2 class="typeTitle">${esc(b)} <span class="cnt">${list.length}</span></h2><div class="tilegrid">${list.map(customTile).join("")}</div></section>`;
+    });
+    $("#ownedGrid").innerHTML =
+      html ||
+      '<p class="muted">No paints logged yet. Mark Citadel paints owned from the Library, tap “+ I own this” on any alternative, or use “+ Add paint”.</p>';
+    bindTiles($("#ownedGrid"));
   }
+
+  // ---------- Schemes ----------
   function renderSchemes() {
     let el = $("#schemeList");
     el.innerHTML = state.schemes.length
       ? state.schemes
-          .map(
-            (s) =>
-              `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)}</h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button class="danger delScheme" data-id="${s.id}">Delete</button></div><div class="chips">${
-                s.paints.length
-                  ? s.paints
-                      .map((id) => {
-                        let p = PAINTS.find((x) => x.id === id);
-                        return p
-                          ? `<button class="chip schemePaint" data-paint="${id}" data-scheme="${s.id}"><div class="swatch" style="background:${p.hex}"></div>${p.name}<br><small>tap to view</small></button>`
-                          : "";
-                      })
-                      .join("")
-                  : '<span class="muted">Add paints from the Library.</span>'
-              }</div></article>`,
-          )
+          .map((s) => {
+            const items = s.paints.map(lookup).filter(Boolean);
+            return `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div><div class="chips">${
+              items.length
+                ? items
+                    .map(
+                      (it) =>
+                        `<div class="chip"><button type="button" class="chipOpen" data-ref="${it.ref}"><div class="swatch" style="background:${it.bg || it.hex}"></div>${esc(it.name)}<small>${it.brand === "Citadel" ? "Citadel" : esc(it.brand)}</small></button><button type="button" class="chipRemove" data-ref="${it.ref}" data-scheme="${s.id}" aria-label="Remove ${esc(it.name)} from ${esc(s.name)}">×</button></div>`,
+                    )
+                    .join("")
+                : '<span class="muted">Add paints from a paint\'s detail, or use Select in the Library or My Paints.</span>'
+            }</div></article>`;
+          })
           .join("")
       : '<p class="muted">No schemes yet.</p>';
-    $$(".schemePaint").forEach((b) => (b.onclick = () => openPaint(+b.dataset.paint)));
+    $$(".chipOpen").forEach((b) => (b.onclick = () => openRef(parseRef(b.dataset.ref))));
+    $$(".chipRemove").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const s = state.schemes.find((x) => x.id === b.dataset.scheme);
+          const ref = parseRef(b.dataset.ref);
+          if (!s) return;
+          s.paints = s.paints.filter((r) => r !== ref);
+          save();
+        }),
+    );
     $$(".delScheme").forEach(
       (b) =>
         (b.onclick = () => {
@@ -217,16 +483,132 @@
         }),
     );
   }
-  function esc(s) {
-    return String(s).replace(
-      /[&<>"']/g,
-      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-    );
+  function newScheme(name, notes) {
+    const s = { id: uid(), name, notes: notes || "", paints: [] };
+    state.schemes.push(s);
+    return s;
   }
+
+  // ---------- Scheme picker ----------
+  // One paint: tap a scheme to add or remove it, and the picker stays open.
+  // Several paints: tap a scheme to add them all, and the picker closes.
+  let pickRefs = [];
+  function openPicker(refs) {
+    pickRefs = refs.slice();
+    renderPicker();
+    $("#pickNewName").value = "";
+    openModal("pickModal");
+  }
+  function renderPicker() {
+    const many = pickRefs.length > 1;
+    const one = !many && lookup(pickRefs[0]);
+    $("#pickTitle").textContent = many ? `Add ${pickRefs.length} paints to a scheme` : "Add to scheme";
+    $("#pickHint").textContent = many
+      ? "Tap a scheme to add all the selected paints. Paints already in it are skipped."
+      : `Tap a scheme to add or remove ${one ? one.name : "this paint"}.`;
+    $("#pickList").innerHTML = state.schemes.length
+      ? state.schemes
+          .map((s) => {
+            const sw = s.paints
+              .slice(0, 6)
+              .map(lookup)
+              .filter(Boolean)
+              .map((it) => `<i style="background:${it.bg || it.hex}"></i>`)
+              .join("");
+            const has = many ? pickRefs.every((r) => s.paints.includes(r)) : s.paints.includes(pickRefs[0]);
+            return `<button type="button" class="pickRow${has ? " on" : ""}" data-id="${s.id}" aria-pressed="${has}"><span class="pickSw">${sw || "<i></i>"}</span><span class="pickName">${esc(s.name)}<small>${s.paints.length} paint${s.paints.length === 1 ? "" : "s"}</small></span><span class="pickCheck">${has ? "✓" : "+"}</span></button>`;
+          })
+          .join("")
+      : '<p class="muted">No schemes yet. Create one below.</p>';
+    $$("#pickList .pickRow").forEach((b) => (b.onclick = () => pickScheme(b.dataset.id)));
+  }
+  function afterPick() {
+    if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
+    if (editing && $("#customModal").classList.contains("open"))
+      $("#cScheme").innerHTML = schemeBtnLabel("c:" + editing);
+  }
+  function pickScheme(id) {
+    const s = state.schemes.find((x) => x.id === id);
+    if (!s) return;
+    if (pickRefs.length > 1) {
+      const add = pickRefs.filter((r) => !s.paints.includes(r));
+      s.paints.push(...add);
+      save();
+      closeModal("pickModal");
+      stopSelecting();
+      toast(add.length ? `Added ${add.length} to ${s.name}` : `All already in ${s.name}`);
+    } else {
+      const r = pickRefs[0];
+      const had = s.paints.includes(r);
+      s.paints = had ? s.paints.filter((x) => x !== r) : [...s.paints, r];
+      save();
+      renderPicker();
+      afterPick();
+      toast(had ? `Removed from ${s.name}` : `Added to ${s.name}`);
+    }
+  }
+  $("#pickNew").onsubmit = (e) => {
+    e.preventDefault();
+    const n = $("#pickNewName").value.trim();
+    if (!n) return $("#pickNewName").focus();
+    const s = newScheme(n);
+    $("#pickNewName").value = "";
+    pickScheme(s.id);
+  };
+
+  // ---------- Select mode ----------
+  let selecting = false;
+  const selected = new Set();
+  function startSelecting() {
+    selecting = true;
+    document.body.classList.add("selecting");
+    $$(".selectToggle").forEach((b) => (b.textContent = "Done"));
+    updateSelBar();
+  }
+  function stopSelecting() {
+    selecting = false;
+    selected.clear();
+    document.body.classList.remove("selecting");
+    $$(".selectToggle").forEach((b) => (b.textContent = "Select"));
+    $$(".paint.sel").forEach((b) => b.classList.remove("sel"));
+    updateSelBar();
+  }
+  function toggleSelect(ref, el) {
+    selected.has(ref) ? selected.delete(ref) : selected.add(ref);
+    // Same paint can appear in Library and My Paints; keep both tiles in step.
+    $$(`.paint[data-ref="${ref}"]`).forEach((b) => b.classList.toggle("sel", selected.has(ref)));
+    updateSelBar();
+  }
+  function updateSelBar() {
+    const n = selected.size;
+    $("#selBar").classList.toggle("show", selecting);
+    $("#selCount").textContent = n ? `${n} selected` : "Tap paints to select";
+    $("#selScheme").disabled = !n;
+    const anyCit = [...selected].some((r) => typeof r === "number" && !state.owned[r]);
+    $("#selOwned").disabled = !anyCit;
+  }
+  $$(".selectToggle").forEach((b) => (b.onclick = () => (selecting ? stopSelecting() : startSelecting())));
+  $("#selDone").onclick = stopSelecting;
+  $("#selScheme").onclick = () => selected.size && openPicker([...selected]);
+  $("#selOwned").onclick = () => {
+    let n = 0;
+    selected.forEach((r) => {
+      if (typeof r === "number" && !state.owned[r]) {
+        state.owned[r] = 1;
+        n++;
+      }
+    });
+    save();
+    toast(n ? `Marked ${n} Citadel paint${n > 1 ? "s" : ""} owned` : "Already owned");
+    updateSelBar();
+  };
+
+  // ---------- App shell ----------
   function renderAll() {
     renderLibrary();
     renderOwned();
     renderSchemes();
+    if (selecting) updateSelBar();
   }
   $$("nav button").forEach(
     (b) =>
@@ -234,32 +616,20 @@
         $$("nav button,.tab").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
         $("#" + b.dataset.tab).classList.add("active");
+        if (selecting && !["library", "owned"].includes(b.dataset.tab)) stopSelecting();
       }),
   );
   ["search", "family", "type", "ownedOnly"].forEach((id) =>
     $("#" + id).addEventListener(id === "search" ? "input" : "change", renderLibrary),
   );
-  $("#close").onclick = () => $("#modal").classList.remove("open");
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach((m) => m.classList.remove("open"));
-  });
-  $("#modal").onclick = (e) => {
-    if (e.target.id === "modal") $("#modal").classList.remove("open");
-  };
-  $("#newScheme").onclick = () => $("#schemeModal").classList.add("open");
-  $("#closeScheme").onclick = () => $("#schemeModal").classList.remove("open");
+  $("#newScheme").onclick = () => openModal("schemeModal");
   $("#schemeForm").onsubmit = (e) => {
     e.preventDefault();
     let n = $("#schemeName").value.trim();
     if (!n) return;
-    state.schemes.push({
-      id: crypto.randomUUID(),
-      name: n,
-      notes: $("#schemeNotes").value.trim(),
-      paints: [],
-    });
+    newScheme(n, $("#schemeNotes").value.trim());
     e.target.reset();
-    $("#schemeModal").classList.remove("open");
+    closeModal("schemeModal");
     save();
     toast("Scheme created");
   };
@@ -277,18 +647,20 @@
   };
   $("#import").onchange = async (e) => {
     try {
-      let x = JSON.parse(await e.target.files[0].text());
-      if (!x.owned || !Array.isArray(x.schemes)) throw 0;
+      let x = normalise(JSON.parse(await e.target.files[0].text()));
+      if (!x) throw 0;
       state = x;
+      document.body.classList.toggle("dark", !!state.dark);
       save();
       toast("Backup imported");
     } catch {
       alert("That file is not a valid Paint Forge backup.");
     }
+    e.target.value = "";
   };
   $("#reset").onclick = () => {
-    if (confirm("Delete inventory and schemes from this browser?")) {
-      state = { owned: {}, schemes: [], dark: false };
+    if (confirm("Delete inventory, other-brand paints and schemes from this browser?")) {
+      state = blank();
       save();
     }
   };

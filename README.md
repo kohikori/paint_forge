@@ -57,7 +57,7 @@ Clearing the browser's site data deletes it.
 ## Updating the app
 
 1. Edit the files, such as adding or correcting paints in `paints.js`.
-2. In `sw.js`, bump the version, for example `paint-forge-v4` → `paint-forge-v5`.
+2. In `sw.js`, bump the version, for example `paint-forge-v5` → `paint-forge-v6`.
 3. Commit. Phones pick up the new version the next time the app is opened, or the time after.
 
 If you skip step 2, installed copies can keep showing the old version.

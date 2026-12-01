@@ -43,7 +43,10 @@
               <option value="">All colors</option></select
             ><label class="check"><input id="ownedOnly" type="checkbox" /> Owned only</label>
           </div>
-          <p id="status" class="status"></p>
+          <div class="statusRow">
+            <p id="status" class="status"></p>
+            <button class="selectToggle secondary" type="button">Select</button>
+          </div>
           <div class="legend">
             <span><i class="tb tb-Base">B</i>Base</span><span><i class="tb tb-Layer">L</i>Layer</span
             ><span><i class="tb tb-Shade">S</i>Shade</span><span><i class="tb tb-Contrast">C</i>Contrast</span
@@ -52,11 +55,17 @@
           <div id="grid"></div>
         </section>
         <section id="owned" class="tab">
-          <h2>My Paints</h2>
-          <p class="muted">
-            Tap a paint in the library and mark it owned. Quantities are tracked in the paint detail.
-          </p>
-          <div id="ownedGrid" class="tilegrid"></div>
+          <div class="schemeHead">
+            <div>
+              <h2>My Paints</h2>
+              <p class="muted">Citadel paints you mark owned in the Library, plus paints from any other brand.</p>
+            </div>
+            <div class="headBtns">
+              <button class="selectToggle secondary" type="button">Select</button>
+              <button id="addCustom" class="primary" type="button">+ Add paint</button>
+            </div>
+          </div>
+          <div id="ownedGrid"></div>
         </section>
         <section id="schemes" class="tab">
           <div class="schemeHead">
@@ -122,6 +131,58 @@
           ><button class="primary" type="submit">Create scheme</button>
           </div>
         </form>
+      </div>
+      <div id="pickModal" class="modal" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+          <div class="sheetBar">
+            <h2 id="pickTitle">Add to scheme</h2>
+            <button type="button" class="close" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody">
+            <p id="pickHint" class="muted pickHint"></p>
+            <div id="pickList" class="pickList"></div>
+            <form id="pickNew" class="pickNew">
+              <input id="pickNewName" maxlength="60" placeholder="New scheme name…" aria-label="New scheme name" />
+              <button class="primary" type="submit">Create</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div id="customModal" class="modal" aria-hidden="true">
+        <form id="customForm" class="sheet" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+          <div class="sheetBar">
+            <h2 id="customTitle">Add paint</h2>
+            <button type="button" class="close" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody">
+            <div id="customPreview" class="customPreview"><span id="customPreviewName">New paint</span></div>
+            <label>Brand<select id="cBrand"></select></label>
+            <label
+              >Paint name<input id="cName" required maxlength="80" list="cNames" autocomplete="off"
+                placeholder="Start typing to see known paints" /></label>
+            <datalist id="cNames"></datalist>
+            <p id="cLink" class="muted cLink"></p>
+            <div class="formRow">
+              <label>Colour<span class="colorField"><input id="cHex" type="color" value="#7a6a55" /><code id="cHexText">#7a6a55</code></span></label>
+              <label>Colour family<select id="cFamily"></select></label>
+              <label>Owned<input id="cQty" type="number" min="0" max="99" value="1" inputmode="numeric" /></label>
+            </div>
+            <label>Notes<textarea id="cNotes" maxlength="500" placeholder="Where you used it, mixes, thinning…"></textarea></label>
+            <div class="formActions">
+              <button class="primary" type="submit">Save paint</button>
+              <button id="cScheme" class="secondary" type="button">Add to scheme</button>
+              <button id="cDelete" class="danger" type="button">Delete</button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div id="selBar" class="selBar" aria-live="polite">
+        <span id="selCount">0 selected</span>
+        <div class="selBtns">
+          <button id="selOwned" class="secondary" type="button">Mark owned</button>
+          <button id="selScheme" class="primary" type="button">Add to scheme</button>
+          <button id="selDone" class="close" type="button" aria-label="Stop selecting">×</button>
+        </div>
       </div>
       <div id="toast" aria-live="polite"></div>
     </div>

@@ -700,3 +700,426 @@ body.dark .src-meas {
     0 1px 1px #fff,
     0 0 8px #fffa;
 }
+
+/* ---------- Select mode ---------- */
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.statusRow .status {
+  margin: 0;
+}
+.headBtns {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.selectToggle {
+  padding: 8px 14px;
+}
+.selTick {
+  display: none;
+  position: absolute;
+  inset: auto auto 6px 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font: 800 14px/24px system-ui;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px #0007;
+}
+body.selecting .paint {
+  transition: 0.12s transform, 0.12s outline-color;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+body.selecting .paint::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fffd;
+  background: #0003;
+  box-shadow: 0 1px 3px #0006;
+}
+body.selecting .paint.sel {
+  outline-color: var(--accent);
+  transform: scale(0.95);
+}
+body.selecting .paint.sel::after {
+  display: none;
+}
+body.selecting .paint.sel .selTick {
+  display: block;
+}
+body.selecting main {
+  padding-bottom: 110px;
+}
+.selBar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 140%);
+  width: min(680px, calc(100% - 20px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 10px 18px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px #0005;
+  z-index: 15;
+  transition: transform 0.2s ease;
+  font-weight: 700;
+}
+.selBar.show {
+  transform: translate(-50%, 0);
+}
+.selBtns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.selBar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 480px) {
+  .selBar {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+  .selBtns {
+    width: 100%;
+  }
+  .selBtns .primary,
+  .selBtns .secondary {
+    flex: 1;
+  }
+}
+
+/* ---------- Scheme button and picker ---------- */
+.schemeBtn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+}
+.schemeBtn small {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
+}
+.schemeBtn:hover,
+.schemeBtn:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.formActions .schemeBtn,
+#cScheme {
+  align-items: flex-start;
+}
+#cScheme {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#cScheme small {
+  font-weight: 500;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.pickHint {
+  margin: 0 0 12px;
+}
+.pickList {
+  display: grid;
+  gap: 8px;
+}
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+.pickRow:hover,
+.pickRow:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.pickRow.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+}
+.pickSw {
+  display: flex;
+  flex: none;
+}
+.pickSw i {
+  width: 18px;
+  height: 30px;
+  border-radius: 5px;
+  margin-right: -6px;
+  border: 2px solid var(--card);
+  background: var(--line);
+}
+.pickName {
+  flex: 1;
+  font-weight: 700;
+  padding-left: 6px;
+}
+.pickName small {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+}
+.pickCheck {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  font-weight: 800;
+  color: var(--muted);
+}
+.pickRow.on .pickCheck {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.pickNew {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.pickNew input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- Alternatives: "I own this" ---------- */
+.alt {
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.altText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ownAlt {
+  flex: none;
+  padding: 7px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ownAlt.owned {
+  border-color: #2e7d3c;
+  color: #2e7d3c;
+  background: color-mix(in srgb, #2e7d3c 8%, var(--card));
+}
+body.dark .ownAlt.owned {
+  color: #7fcb8c;
+  border-color: #7fcb8c;
+}
+.ownedMark.alt {
+  font-weight: 800;
+}
+
+/* ---------- Other-brand paints ---------- */
+.tb-brand {
+  width: auto;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #3b3530;
+  font-size: 10px;
+}
+.customPreview {
+  height: 84px;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 4px;
+  border: 1px solid #0002;
+}
+.customPreview span {
+  font-family: "PFCinzel", Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+.customPreview.onDark span {
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+}
+.customPreview.onLight span {
+  color: #1b1712;
+  text-shadow: 0 1px 1px #fff;
+}
+form select,
+#customForm select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.formRow {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr 0.7fr;
+  gap: 10px;
+}
+.formRow label {
+  margin: 6px 0;
+}
+.colorField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 8px 4px 4px;
+  background: var(--card);
+}
+.colorField input[type="color"] {
+  width: 40px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  flex: none;
+}
+.colorField code {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.cLink {
+  margin: -6px 0 6px;
+  font-size: 13px;
+}
+.linkBtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.formActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
+  margin-top: 6px;
+}
+@media (max-width: 480px) {
+  .formRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .formRow label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Scheme chips ---------- */
+.chip {
+  position: relative;
+  display: flex;
+  padding: 0;
+}
+.chipOpen {
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  padding: 5px;
+  text-align: left;
+  font: inherit;
+  min-width: 78px;
+}
+.chipOpen small {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 10.5px;
+  color: var(--muted);
+  letter-spacing: 0;
+  margin-top: 2px;
+}
+.chipRemove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: #000a;
+  color: #fff;
+  font: 700 13px/20px system-ui;
+  padding: 0;
+}
+.scheme h3 .cnt {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Toasts sit at the top so they never cover the selection bar or form buttons. */
+#toast {
+  top: calc(12px + env(safe-area-inset-top));
+  bottom: auto;
+  z-index: 60;
+  max-width: calc(100% - 32px);
+  text-align: center;
+  box-shadow: 0 8px 24px #0005;
+}
+@media (max-width: 650px) {
+  #owned > .schemeHead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #owned .headBtns > * {
+    flex: 1;
+  }
+}
