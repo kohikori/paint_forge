@@ -1,6 +1,6 @@
 // Paint Forge service worker: makes the app load offline once installed.
 // When you change any file, bump VERSION so phones pick up the update.
-const VERSION = 'paint-forge-v3';
+const VERSION = 'paint-forge-v4';
 
 const FILES = [
   './',

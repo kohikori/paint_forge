@@ -93,15 +93,20 @@
         </section>
       </main>
       <div id="modal" class="modal" aria-hidden="true">
-        <div class="sheet">
-          <button id="close" class="close">×</button>
-          <div id="detail"></div>
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="Paint details">
+          <div class="sheetBar">
+            <button id="close" class="close" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody"><div id="detail"></div></div>
         </div>
       </div>
       <div id="schemeModal" class="modal" aria-hidden="true">
-        <form id="schemeForm" class="sheet">
-          <button type="button" class="close" id="closeScheme">×</button>
-          <h2>New paint scheme</h2>
+        <form id="schemeForm" class="sheet" role="dialog" aria-modal="true" aria-label="New paint scheme">
+          <div class="sheetBar">
+            <h2>New paint scheme</h2>
+            <button type="button" class="close" id="closeScheme" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody">
           <label
             >Name<input
               id="schemeName"
@@ -115,6 +120,7 @@
               placeholder="Armor, leather, lenses, basing…"
             ></textarea></label
           ><button class="primary" type="submit">Create scheme</button>
+          </div>
         </form>
       </div>
       <div id="toast" aria-live="polite"></div>

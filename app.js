@@ -153,6 +153,7 @@
       }</div><div class="actions"><div class="qty"><button id="minus">−</button><b>${q} owned</b><button id="plus">+</button></div><select id="addTo"><option value="">Add to scheme…</option>${state.schemes.map((s) => `<option value="${s.id}">${s.name}</option>`).join("")}</select></div><p class="muted">Official picks are each brand's own judgement by eye. ΔE is a screen-colour distance: under 3 looks the same, 3–5 is close. Always test on a spare model.</p>`;
     $("#modal").classList.add("open");
     $("#modal").setAttribute("aria-hidden", "false");
+    $("#modal .sheetBody").scrollTop = 0;
     $("#minus").onclick = () => {
       if (q > 0) {
         state.owned[id] = --q;
@@ -239,6 +240,9 @@
     $("#" + id).addEventListener(id === "search" ? "input" : "change", renderLibrary),
   );
   $("#close").onclick = () => $("#modal").classList.remove("open");
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach((m) => m.classList.remove("open"));
+  });
   $("#modal").onclick = (e) => {
     if (e.target.id === "modal") $("#modal").classList.remove("open");
   };
