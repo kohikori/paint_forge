@@ -1,6 +1,10 @@
-// Paint Forge service worker: makes the app load offline once installed.
-// When you change any file, bump VERSION so phones pick up the update.
-const VERSION = 'paint-forge-v5';
+// Paint Forge service worker: lets the installed app open offline.
+//
+// Strategy: network first, cache as fallback. When you're online you always get the
+// newest files from GitHub (checked with the server, never a stale browser copy);
+// when you're offline the last good copy is used. Bumping VERSION is no longer needed
+// for updates to show up, but it does clear out old cached files.
+const VERSION = 'paint-forge-v6';
 
 const FILES = [
   './',
@@ -17,7 +21,18 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(FILES)));
+  // cache: 'reload' skips the browser's HTTP cache so we never store an outdated copy.
+  event.waitUntil(
+    caches.open(VERSION).then((cache) =>
+      Promise.all(
+        FILES.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    )
+  );
   self.skipWaiting();
 });
 
@@ -29,22 +44,22 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Serve from cache straight away, then refresh the cache in the background,
-// so the app is instant and offline-capable but still picks up new versions.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   event.respondWith(
-    caches.open(VERSION).then((cache) =>
-      cache.match(req, { ignoreSearch: true }).then((cached) => {
-        const network = fetch(req)
-          .then((res) => {
-            if (res.ok) cache.put(req, res.clone());
-            return res;
-          })
-          .catch(() => cached || Response.error());
-        return cached || network;
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(VERSION).then((cache) => cache.put(req, copy));
+        }
+        return res;
       })
-    )
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true }).then(
+          (hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())
+        )
+      )
   );
 });
