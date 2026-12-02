@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.12"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.14"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -359,28 +359,22 @@
     current = id;
     let q = state.owned[id] || 0;
     let options = Object.entries(p.alts).filter((x) => x[1]);
-    $("#detail").innerHTML =
-      `<div class="hero ${txtTone(p)}" style="background:${p.bg || p.hex}"><h2>${esc(p.name)}</h2></div><div class="badges"><span class="badge">Citadel ${p.range}${p.type === "Metallic" ? " (metallic)" : ""}</span><span class="badge">${p.family}</span><span class="badge">${p.hex}</span><span class="badge ver-official">Official swatch</span></div><p class="muted swnote">${esc(p.note)}</p><h3>Closest alternatives</h3>${p.twin ? `<p class="twin">Same official colour as <b>${esc(p.twin)}</b>. These are that paint's alternatives. They aren't drybrush formulas, so let them thicken on the palette first.</p>` : ""}<div class="alts">${
-        options.length
-          ? options
-              .map(([b, n]) => {
-                let sr = (p.asrc || {})[b] || "";
-                let cls = /^Official/.test(sr)
-                  ? "src-off"
-                  : /ΔE|Painter-verified/.test(sr)
-                    ? "src-meas"
-                    : /^Same/.test(sr)
-                      ? "src-twin"
-                      : "src-com";
-                const mine = findCustom(b, n);
-                const own = mine
-                  ? `<button type="button" class="ownAlt owned" data-open="${mine.id}">✓ In My Paints</button>`
-                  : `<button type="button" class="ownAlt" data-brand="${esc(b)}" data-name="${esc(n)}">+ I own this</button>`;
-                return `<div class="alt"><div class="altText"><b>${esc(b)}</b>${esc(n)}<span class="src ${cls}">${esc(sr)}</span></div>${own}</div>`;
-              })
-              .join("")
-          : noAlt(p)
-      }</div><div class="actions"><div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="addTo" class="schemeBtn">${schemeBtnLabel(id)}</button><button type="button" id="wishBtn" class="wishBtn${onWish(id) ? " on" : ""}">${onWish(id) ? "✓ On To Buy list" : "+ To buy"}</button></div><p class="muted">Official picks are each brand's own judgement by eye. ΔE is a screen-colour distance: under 3 looks the same, 3–5 is close. Always test on a spare model.</p>`;
+    const sub = `Citadel ${p.range}${p.type === "Metallic" ? " metallic" : ""} · ${p.family}`;
+    $("#detail").innerHTML = `<div class="hero ${txtTone(p)}" style="background:${p.bg || p.hex}"><h2>${esc(p.name)}</h2></div><p class="heroSub">${sub}</p><h3>Alternatives</h3><div class="alts">${
+      options.length
+        ? options
+            .map(([b, n]) => {
+              const mine = findCustom(b, n);
+              const own = mine
+                ? `<button type="button" class="ownAlt owned" data-open="${mine.id}">✓ Owned</button>`
+                : `<button type="button" class="ownAlt" data-brand="${esc(b)}" data-name="${esc(n)}">+ I own this</button>`;
+              return `<div class="alt"><div class="altText"><b>${esc(b)}</b>${esc(n)}</div>${own}</div>`;
+            })
+            .join("")
+        : '<p class="muted noAltShort">No close alternative. Stick with the Citadel pot or mix your own.</p>'
+    }</div>`;
+    const nScheme = schemesWith(id).length;
+    $("#detailFoot").innerHTML = `<div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="addTo" class="footBtn">${nScheme ? `In ${nScheme} scheme${nScheme > 1 ? "s" : ""}` : "Add to scheme"}</button><button type="button" id="wishBtn" class="footBtn${onWish(id) ? " on" : ""}">${onWish(id) ? "✓ To buy" : "+ To buy"}</button><button type="button" id="detailDone" class="primary footDone">Done</button>`;
     const keep = $("#modal .sheetBody").scrollTop;
     const wasOpen = $("#modal").classList.contains("open");
     if (!(refresh && wasOpen)) openModal("modal");
@@ -390,14 +384,15 @@
         state.owned[id] = --q;
         if (!q) delete state.owned[id];
         save();
-        openPaint(id);
+        openPaint(id, true);
       }
     };
     $("#plus").onclick = () => {
       state.owned[id] = ++q;
       save();
-      openPaint(id);
+      openPaint(id, true);
     };
+    $("#detailDone").onclick = () => closeModal("modal");
     $("#addTo").onclick = () => openPicker([id]);
     $("#wishBtn").onclick = () => {
       const was = onWish(id);
@@ -421,7 +416,7 @@
           });
           save();
           toast(`Logged ${b.dataset.name}`);
-          openPaint(id);
+          openPaint(id, true);
         }),
     );
   }
@@ -627,7 +622,7 @@
           .map((s) => {
             const items = s.paints.map(lookup).filter(Boolean);
             const need = items.filter((it) => !isOwned(it.ref) && !onWish(it.ref)).length;
-            return `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ Add ${need} unowned paint${need > 1 ? "s" : ""} to To Buy</button>` : ""}${
+            return `<article class="scheme" data-id="${s.id}"><div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3>${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div><div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
               items.length
                 ? groupScheme(items)
                     .map(
@@ -635,12 +630,13 @@
                         `<h4 class="chipGroup">${g.type} <span>${g.list.length}</span></h4><div class="chips">${g.list.map((it) => chipHtml(it, s)).join("")}</div>`,
                     )
                     .join("")
-                : '<p class="muted chipEmpty">Add paints from a paint\'s detail, or use Select in the Library or My Paints.</p>'
+                : '<p class="muted chipEmpty">No paints yet. Tap “+ Add paints”.</p>'
             }</article>`;
           })
           .join("")
       : '<p class="muted">No schemes yet.</p>';
     $$(".chipOpen").forEach((b) => (b.onclick = () => openRef(parseRef(b.dataset.ref))));
+    $$(".editScheme").forEach((b) => (b.onclick = () => editSchemePaints(b.dataset.id)));
     $$(".schemeWish").forEach(
       (b) =>
         (b.onclick = () => {
@@ -920,7 +916,8 @@
   function stopSelecting() {
     selecting = false;
     selected.clear();
-    document.body.classList.remove("selecting");
+    editScheme = null;
+    document.body.classList.remove("selecting", "schemeEditing");
     $$(".selectToggle").forEach((b) => (b.textContent = "Select"));
     $$(".paint.sel").forEach((b) => b.classList.remove("sel"));
     updateSelBar();
@@ -934,7 +931,12 @@
   function updateSelBar() {
     const n = selected.size;
     $("#selBar").classList.toggle("show", selecting);
-    $("#selCount").textContent = n ? `${n} selected` : "Tap paints to select";
+    const es = editScheme && state.schemes.find((x) => x.id === editScheme);
+    $("#selCount").innerHTML = es
+      ? `<small>Choosing paints for</small>${esc(es.name)} · ${n}`
+      : n
+        ? `${n} selected`
+        : "Tap paints to select";
     $("#selScheme").disabled = !n;
     $("#selWish").disabled = !n;
     const anyCit = [...selected].some((r) => typeof r === "number" && !state.owned[r]);
@@ -942,6 +944,49 @@
   }
   $$(".selectToggle").forEach((b) => (b.onclick = () => (selecting ? stopSelecting() : startSelecting())));
   $("#selDone").onclick = stopSelecting;
+
+  // ---------- Editing a scheme's paints ----------
+  // Opens the Library in select mode with the scheme's paints already ticked. Tick or untick
+  // paints (search, filters, By hue and My Paints all work), then Save.
+  let editScheme = null;
+  function goTab(tab) {
+    $$("nav button,.tab").forEach((x) => x.classList.remove("active"));
+    const nb = $(`nav button[data-tab="${tab}"]`);
+    if (nb) nb.classList.add("active");
+    $("#" + tab).classList.add("active");
+    window.scrollTo(0, 0);
+  }
+  function editSchemePaints(id) {
+    const s = state.schemes.find((x) => x.id === id);
+    if (!s) return;
+    if (selecting) stopSelecting();
+    goTab("library");
+    selected.clear();
+    s.paints.forEach((r) => lookup(r) && selected.add(r));
+    editScheme = id;
+    startSelecting();
+    document.body.classList.add("schemeEditing");
+    renderLibrary();
+    renderOwned();
+    updateSelBar();
+  }
+  function finishSchemeEdit(keep) {
+    const s = editScheme && state.schemes.find((x) => x.id === editScheme);
+    const id = editScheme;
+    if (keep && s) {
+      // Keep existing paints in their order, then append newly ticked ones.
+      const sel = [...selected];
+      s.paints = [...s.paints.filter((r) => selected.has(r)), ...sel.filter((r) => !s.paints.includes(r))];
+    }
+    stopSelecting();
+    if (keep && s) save();
+    goTab("schemes");
+    const card = id && $(`.scheme[data-id="${id}"]`);
+    if (card) card.scrollIntoView({ block: "start" });
+    if (keep && s) toast(`Saved ${s.name}: ${s.paints.length} paint${s.paints.length === 1 ? "" : "s"}`);
+  }
+  $("#selSave").onclick = () => finishSchemeEdit(true);
+  $("#selCancel").onclick = () => finishSchemeEdit(false);
   $("#selScheme").onclick = () => selected.size && openPicker([...selected]);
   $("#selWish").onclick = () => {
     const add = [...selected].filter((r) => !onWish(r));
@@ -997,11 +1042,12 @@
     e.preventDefault();
     let n = $("#schemeName").value.trim();
     if (!n) return;
-    newScheme(n, $("#schemeNotes").value.trim());
+    const s = newScheme(n, $("#schemeNotes").value.trim());
     e.target.reset();
     closeModal("schemeModal");
     save();
-    toast("Scheme created");
+    editSchemePaints(s.id);
+    toast(`Pick paints for ${s.name}, then tap Save`);
   };
   $("#theme").onclick = () => {
     state.dark = !state.dark;

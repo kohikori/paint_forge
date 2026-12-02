@@ -8,6 +8,24 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.14
+- Phone layout: fixed the page being wider than the screen (the tab row couldn't shrink below its text,
+  which pushed pages off-centre on iPhone). The page can no longer scroll sideways. Slightly wider side
+  margins on phones.
+- Schemes: each scheme has an "Edit paints" button (or "+ Add paints" when empty), and tapping a scheme's
+  name does the same. It opens the Library with that scheme's paints ticked; tick or untick paints using
+  search, filters, By hue or My Paints, then Save (or Cancel).
+- Creating a new scheme takes you straight into choosing its paints.
+- Changed: `index.html`, `app.js`, `styles.css`, `sw.js`, `CHANGELOG.md`
+
+## v1.13
+- Paint pop-up decluttered: removed the hex code, swatch source note, "Official swatch" tag, the source
+  tag on each alternative, tone descriptions and the footnote. Kept the swatch, a one-line
+  "Citadel Shade · Green", and the alternatives with "+ I own this".
+- New footer pinned to the bottom of the pop-up: owned count, Add to scheme, To buy and a Done button
+  (bottom right), always visible without scrolling.
+- Changed: `index.html`, `app.js`, `styles.css`, `sw.js`, `CHANGELOG.md`
+
 ## v1.12
 - Schemes: the × on each paint tile has a much larger (44 × 44) tap area in the tile's corner, so it's
   easy to hit. Removing a paint shows an Undo.

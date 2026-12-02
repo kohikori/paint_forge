@@ -1759,3 +1759,216 @@ nav button.active .navCnt {
   transform: scale(0.9);
   background: var(--accent);
 }
+
+/* ---------- Paint pop-up, decluttered (v1.13) ---------- */
+.heroSub {
+  margin: 8px 2px 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+#detail h3 {
+  margin: 16px 0 8px;
+  font-size: 16px;
+}
+#detail .alts {
+  display: grid;
+  gap: 8px;
+}
+#detail .alt {
+  padding: 10px 10px 10px 14px;
+}
+#detail .altText b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.noAltShort {
+  margin: 0;
+}
+/* Footer pinned to the bottom of the pop-up: owned count, scheme, to buy, Done. */
+.sheetFoot {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto 1fr 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.sheetFoot:empty {
+  display: none;
+}
+.sheetFoot .qty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sheetFoot .qty button {
+  width: 34px;
+  height: 38px;
+  padding: 0;
+}
+.sheetFoot .qty b {
+  white-space: nowrap;
+  font-size: 14px;
+}
+.footBtn {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.footBtn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+}
+.footDone {
+  height: 40px;
+  padding: 0 18px;
+}
+@media (max-width: 560px) {
+  /* Two rows: count + scheme on top, to buy + Done underneath (Done bottom right). */
+  .sheetFoot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sheetFoot .qty {
+    justify-content: flex-start;
+  }
+}
+
+/* ---------- v1.14: phone fit ----------
+   The tab row could not shrink below its text, so on iPhone fonts "My Paints 33" pushed the
+   page wider than the screen. Tabs now shrink, and the page can never scroll sideways. */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+}
+nav button {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+header > div:first-child {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  main {
+    padding: 16px 18px;
+  }
+  header {
+    padding: 18px 18px 10px;
+    gap: 10px;
+  }
+  header h1 {
+    font-size: 27px;
+  }
+  .headIcons {
+    flex: none;
+  }
+  .iconBtn,
+  #theme {
+    width: 40px;
+    height: 40px;
+  }
+  nav {
+    padding: 6px 10px;
+  }
+  nav button {
+    font-size: 14px;
+    padding: 10px 0;
+  }
+  .navCnt {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    margin-left: 2px;
+    font-size: 10px;
+    line-height: 16px;
+  }
+}
+
+/* ---------- Scheme cards ---------- */
+.schemeTitle {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.schemeTitle h3 {
+  margin: 0 0 2px;
+}
+.schemeBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.schemeBtns .primary {
+  padding: 8px 16px;
+}
+.schemeBtns .schemeWish {
+  margin-top: 0;
+}
+
+/* ---------- Editing a scheme's paints ---------- */
+.editOnly {
+  display: none;
+}
+body.schemeEditing .editOnly {
+  display: inline-block;
+}
+body.schemeEditing #selOwned,
+body.schemeEditing #selWish,
+body.schemeEditing #selScheme,
+body.schemeEditing #selDone,
+body.schemeEditing .selectToggle {
+  display: none;
+}
+#selCount small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+body.schemeEditing .selBar {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), 0 14px 40px #0005;
+}
+@media (max-width: 480px) {
+  body.schemeEditing .selBar {
+    flex-wrap: nowrap;
+  }
+  body.schemeEditing .selBtns {
+    width: auto;
+  }
+}
+@media (max-width: 400px) {
+  nav {
+    padding: 6px 6px;
+    gap: 0;
+  }
+  nav button {
+    font-size: 13.5px;
+    letter-spacing: -0.1px;
+  }
+}
