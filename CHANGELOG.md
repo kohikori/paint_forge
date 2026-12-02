@@ -1,0 +1,50 @@
+# Paint Forge changelog
+
+Each update is delivered as two zips:
+
+- `paint-forge-vX.Y-changed.zip`: only the files that changed. Upload these to GitHub and let them replace
+  the old ones.
+- `paint-forge-vX.Y-full.zip`: every file, for a fresh setup or if anything gets out of step.
+
+The version shows at the bottom of the app's Backup tab, so you can check which one is live.
+
+## v1.9
+- Library: "By type / By hue" switch next to Owned only. By hue shows every paint in one grid in
+  colour-wheel order; the app remembers your choice.
+- Letter badges (B, L, S, C, D) only show in By hue. By type hides them, except in the Metallic group,
+  which mixes Base and Layer paints. The badge key shows only in By hue.
+- Changed: `index.html`, `app.js`, `styles.css`, `sw.js`, `CHANGELOG.md`
+
+## v1.8
+- Library: "Owned only" and Select share one row under the filters.
+- Version number shown on the Backup tab; this changelog added.
+- Changed: `index.html`, `app.js`, `sw.js`, `styles.css`, `README.md`, `CHANGELOG.md`
+
+## v1.7
+- Schemes: paints grouped by type (Base, Layer, Shade, Contrast, Metallic, Dry, Other brands) and
+  sorted by colour within each group.
+
+## v1.6
+- Schemes: paints shown in a wrapping grid; long names wrap inside their tiles.
+- Selection bar fully hidden when not selecting.
+
+## v1.5
+- Drop-downs use an inset arrow.
+- Service worker fetches the newest files when online, so updates show on the next reload.
+
+## v1.4
+- Scheme picker pop-up replaces the "Add to scheme" drop-down.
+- Log paints from any brand, including one-tap "+ I own this" on alternatives.
+- Select mode for adding many paints to a scheme at once.
+
+## v1.3
+- Pop-ups: fixed header with a clear close button, scrolling kept inside the box, bottom edge always visible.
+
+## v1.2
+- All files moved to the top level so the repo can be uploaded from a phone.
+
+## v1.1
+- Colour-wheel paint drop on an anvil as the app icon.
+
+## v1.0
+- First GitHub Pages version, split from the single HTML file.

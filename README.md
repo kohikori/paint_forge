@@ -26,6 +26,7 @@ apple-touch-icon.png
 manifest.webmanifest   Makes the site installable as an app
 sw.js                  Service worker for offline use
 README.md
+CHANGELOG.md           Version history
 ```
 
 ## Publish on GitHub Pages
@@ -56,13 +57,17 @@ Clearing the browser's site data deletes it.
 
 ## Updating the app
 
-1. Edit the files, such as adding or correcting paints in `paints.js`.
-2. Commit. GitHub Pages republishes within a minute or two.
-3. Reload the app. It always fetches the newest files when you're online, and falls back to the
-   saved copy when you're offline.
+Updates are numbered (v1.8, v1.9, …) and listed in `CHANGELOG.md`. Each one comes as two zips:
 
-Bumping `VERSION` in `sw.js` isn't needed for updates to appear. Bump it when you add, remove or rename
-files, so the offline copy is rebuilt cleanly.
+- `paint-forge-vX.Y-changed.zip`: only the files that changed. Upload them and let them replace the old ones.
+- `paint-forge-vX.Y-full.zip`: every file.
+
+After uploading, wait a minute for GitHub Pages to publish, then reload the app. The Backup tab shows the
+version that's live. The app fetches the newest files whenever you're online and falls back to the saved copy
+offline.
+
+When you change files yourself, bump `APP_VERSION` in `app.js` and `VERSION` in `sw.js` to the same number,
+and add a line to `CHANGELOG.md`.
 
 ## Notes
 

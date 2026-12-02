@@ -41,10 +41,10 @@
               <option value="">All paint types</option></select
             ><select id="family">
               <option value="">All colors</option></select
-            ><div class="filterRow"><label class="check"><input id="ownedOnly" type="checkbox" /> Owned only</label><button class="selectToggle secondary" type="button">Select</button></div>
+            ><div class="filterRow"><label class="check"><input id="ownedOnly" type="checkbox" /> Owned only</label><div class="seg" role="group" aria-label="Arrange paints"><button type="button" data-view="type" aria-pressed="true">By type</button><button type="button" data-view="hue" aria-pressed="false">By hue</button></div><button class="selectToggle secondary" type="button">Select</button></div>
           </div>
           <p id="status" class="status"></p>
-          <div class="legend">
+          <div class="legend" id="legend">
             <span><i class="tb tb-Base">B</i>Base</span><span><i class="tb tb-Layer">L</i>Layer</span
             ><span><i class="tb tb-Shade">S</i>Shade</span><span><i class="tb tb-Contrast">C</i>Contrast</span
             ><span><i class="tb tb-Dry">D</i>Dry</span>
@@ -92,6 +92,7 @@
             <li><b>Android:</b> in Chrome, ⋮ → Install app.</li>
             <li>Once installed, it also works offline.</li>
           </ol>
+          <p class="muted appVersion">Paint Forge <span id="appVersion"></span></p>
           <p class="note">
             Color swatches and matches are approximate. Test on a spare model; finish, opacity, and batch
             variation matter.

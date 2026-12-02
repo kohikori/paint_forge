@@ -1,7 +1,8 @@
 (() => {
   const root = document.querySelector("#app");
+  const APP_VERSION = "1.9"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
-  const blank = () => ({ owned: {}, custom: [], schemes: [], dark: false });
+  const blank = () => ({ owned: {}, custom: [], schemes: [], dark: false, view: "type" });
 
   // Older backups have no `custom` list; fill it in so they keep working.
   function normalise(x) {
@@ -215,16 +216,35 @@
     let k = families.indexOf(f);
     return k < 0 ? 99 : k;
   };
+  // "By hue" lays every paint out in one grid, travelling round the colour wheel
+  // (reds → purples → blues → greens → yellows → oranges → flesh → browns → bone),
+  // then the neutrals and metals, each family dark to light.
+  const byHue = (a, b) => fi(a.family) - fi(b.family) || a.lum - b.lum || a.hue - b.hue;
   function renderLibrary() {
     let ps = filtered();
     $("#status").textContent = `${ps.length} paints shown · ${PAINTS.length} current Citadel paints`;
+    $$(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === (state.view || "type"))));
+    // Letter badges: shown when paints of every type are mixed together (By hue),
+    // hidden when grouped by type, except Metallic, which mixes Base and Layer paints.
+    $("#grid").classList.toggle("byType", state.view !== "hue");
+    $("#legend").hidden = state.view !== "hue";
+    if (state.view === "hue") {
+      $("#grid").innerHTML = ps.length
+        ? `<section class="typeGroup"><h2 class="typeTitle">All paints <span class="cnt">${ps.length} · by hue</span></h2><div class="chromaticRing">${ps
+            .slice()
+            .sort(byHue)
+            .map(tile)
+            .join("")}</div></section>`
+        : '<p class="muted">No paints match these filters.</p>';
+      return bindTiles($("#grid"));
+    }
     $("#grid").innerHTML = types
       .map((t) => {
         let tp = ps
           .filter((p) => p.type === t)
-          .sort((a, b) => fi(a.family) - fi(b.family) || a.lum - b.lum || a.hue - b.hue);
+          .sort(byHue);
         if (!tp.length) return "";
-        return `<section class="typeGroup"><h2 class="typeTitle">${t} <span class="cnt">${tp.length}</span></h2><div class="chromaticRing">${tp.map(tile).join("")}</div></section>`;
+        return `<section class="typeGroup" data-type="${t}"><h2 class="typeTitle">${t} <span class="cnt">${tp.length}</span></h2><div class="chromaticRing">${tp.map(tile).join("")}</div></section>`;
       })
       .join("");
     bindTiles($("#grid"));
@@ -658,6 +678,14 @@
   ["search", "family", "type", "ownedOnly"].forEach((id) =>
     $("#" + id).addEventListener(id === "search" ? "input" : "change", renderLibrary),
   );
+  $$(".seg button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (state.view === b.dataset.view) return;
+        state.view = b.dataset.view;
+        save();
+      }),
+  );
   $("#newScheme").onclick = () => openModal("schemeModal");
   $("#schemeForm").onsubmit = (e) => {
     e.preventDefault();
@@ -700,5 +728,6 @@
       save();
     }
   };
+  $("#appVersion").textContent = "v" + APP_VERSION;
   renderAll();
 })();
