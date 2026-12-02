@@ -2,7 +2,7 @@
 
 A Citadel-first paint library for miniature painters. Look up any current Citadel paint, see its closest
 alternatives in Army Painter Fanatic, Vallejo Game Color, Vallejo Model Color, Pro Acryl and Two Thin Coats,
-log the paints you own, and build schemes for each army or unit.
+log the paints you own, build schemes for each army or unit, and keep a To Buy list for the store.
 
 It's a static site with no build step, so GitHub Pages can host it as-is, and it installs on a phone
 like an app.
@@ -52,7 +52,7 @@ Once installed it opens full-screen and works offline.
 ## Your data
 
 Owned paints and schemes are saved in the browser on each device, not in the repository, and they don't sync
-between devices. Use **Backup → Export JSON** regularly, and **Import JSON** to move your data to a new phone.
+between devices. Use **Export JSON** on the Backup page (the download icon in the header) regularly, and **Import JSON** to move your data to a new phone.
 Clearing the browser's site data deletes it.
 
 ## Updating the app

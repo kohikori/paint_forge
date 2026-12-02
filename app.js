@@ -1,13 +1,14 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.10"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.11"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
-  const blank = () => ({ owned: {}, custom: [], schemes: [], dark: false, view: "type" });
+  const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
   // Older backups have no `custom` list; fill it in so they keep working.
   function normalise(x) {
     if (!x || typeof x !== "object" || !x.owned || !Array.isArray(x.schemes)) return null;
     if (!Array.isArray(x.custom)) x.custom = [];
+    if (!Array.isArray(x.wish)) x.wish = [];
     x.schemes.forEach((s) => {
       if (!Array.isArray(s.paints)) s.paints = [];
     });
@@ -31,12 +32,21 @@
     renderAll();
   };
   let toastTimer;
-  const toast = (m) => {
-    const t = $("#toast");
-    t.textContent = m;
-    t.style.display = "block";
+  const toast = (m, action) => {
+    const t = $("#toast"),
+      b = $("#toastAct");
+    $("#toastMsg").textContent = m;
+    b.hidden = !action;
+    if (action) {
+      b.textContent = action.label;
+      b.onclick = () => {
+        t.style.display = "none";
+        action.fn();
+      };
+    }
+    t.style.display = "flex";
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (t.style.display = "none"), 1900);
+    toastTimer = setTimeout(() => (t.style.display = "none"), action ? 4500 : 1900);
   };
   const uid = () =>
     crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -179,11 +189,11 @@
       : altOwned(p)
         ? '<span class="ownedMark alt" title="You own an alternative">≈</span>'
         : "";
-    return `<button class="paint ${txtTone(p)}${selMark(p.id)}" data-ref="${p.id}" style="background:${p.bg || p.hex}" aria-label="${esc(p.name)}"><b>${esc(p.name)}</b><span class="tb tb-${p.range}" title="${p.range}${p.type === "Metallic" ? " (metallic)" : ""}">${p.range[0]}</span>${mark}<span class="selTick">✓</span></button>`;
+    return `<button class="paint ${txtTone(p)}${selMark(p.id)}" data-ref="${p.id}" style="background:${p.bg || p.hex}" aria-label="${esc(p.name)}"><b>${esc(p.name)}</b><span class="tb tb-${p.range}" title="${p.range}${p.type === "Metallic" ? " (metallic)" : ""}">${p.range[0]}</span>${mark}${onWish(p.id) ? '<span class="wantMark" title="On your To Buy list">To buy</span>' : ""}<span class="selTick">✓</span></button>`;
   }
   function customTile(c) {
     const ref = customRef(c);
-    return `<button class="paint custom ${txtTone({ hex: c.hex })}${selMark(ref)}" data-ref="${ref}" style="background:${c.hex}" aria-label="${esc(c.name)}, ${esc(c.brand)}"><b>${esc(c.name)}</b><span class="tb tb-brand" title="${esc(c.brand)}">${brandAbbr(c.brand)}</span>${c.qty > 0 ? '<span class="ownedMark" title="Owned">✓</span>' : ""}<span class="selTick">✓</span></button>`;
+    return `<button class="paint custom ${txtTone({ hex: c.hex })}${selMark(ref)}" data-ref="${ref}" style="background:${c.hex}" aria-label="${esc(c.name)}, ${esc(c.brand)}"><b>${esc(c.name)}</b><span class="tb tb-brand" title="${esc(c.brand)}">${brandAbbr(c.brand)}</span>${c.qty > 0 ? '<span class="ownedMark" title="Owned">✓</span>' : ""}${onWish(ref) ? '<span class="wantMark" title="On your To Buy list">To buy</span>' : ""}<span class="selTick">✓</span></button>`;
   }
   function bindTiles(scope) {
     scope.querySelectorAll(".paint").forEach(
@@ -370,7 +380,7 @@
               })
               .join("")
           : noAlt(p)
-      }</div><div class="actions"><div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="addTo" class="schemeBtn">${schemeBtnLabel(id)}</button></div><p class="muted">Official picks are each brand's own judgement by eye. ΔE is a screen-colour distance: under 3 looks the same, 3–5 is close. Always test on a spare model.</p>`;
+      }</div><div class="actions"><div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="addTo" class="schemeBtn">${schemeBtnLabel(id)}</button><button type="button" id="wishBtn" class="wishBtn${onWish(id) ? " on" : ""}">${onWish(id) ? "✓ On To Buy list" : "+ To buy"}</button></div><p class="muted">Official picks are each brand's own judgement by eye. ΔE is a screen-colour distance: under 3 looks the same, 3–5 is close. Always test on a spare model.</p>`;
     const keep = $("#modal .sheetBody").scrollTop;
     const wasOpen = $("#modal").classList.contains("open");
     if (!(refresh && wasOpen)) openModal("modal");
@@ -389,6 +399,12 @@
       openPaint(id);
     };
     $("#addTo").onclick = () => openPicker([id]);
+    $("#wishBtn").onclick = () => {
+      const was = onWish(id);
+      toggleWish(id);
+      toast(was ? "Removed from To Buy" : "Added to To Buy");
+      openPaint(id, true);
+    };
     $$("#detail .ownAlt").forEach(
       (b) =>
         (b.onclick = () => {
@@ -448,12 +464,15 @@
     showLink();
     updatePreview();
   }
-  function openCustom(id, preset) {
+  let wishMode = false; // editor opened from To Buy "+ Add": saves to the list, not My Paints
+  function openCustom(id, preset, forWish) {
     const c = id ? state.custom.find((x) => x.id === id) : null;
     if (id && !c) return;
     editing = c ? c.id : null;
+    wishMode = !c && !!forWish;
     const d = c || Object.assign({ brand: BRANDS[0][0], name: "", hex: "#7a6a55", family: "Brown", qty: 1, notes: "", link: null }, preset || {});
-    $("#customTitle").textContent = c ? "Edit paint" : "Add paint";
+    $("#customTitle").textContent = c ? "Edit paint" : wishMode ? "Add to To Buy" : "Add paint";
+    $("#cQtyWrap").style.display = wishMode ? "none" : "";
     $("#cBrand").value = d.brand;
     fillNames();
     $("#cName").value = d.name;
@@ -467,6 +486,12 @@
     $("#cScheme").style.display = c ? "" : "none";
     $("#cDelete").style.display = c ? "" : "none";
     $("#cScheme").innerHTML = c ? schemeBtnLabel(customRef(c)) : "";
+    $("#cWish").style.display = c ? "" : "none";
+    if (c) {
+      $("#cWish").textContent = onWish(customRef(c)) ? "✓ On To Buy list" : "+ To buy";
+      $("#cWish").classList.toggle("on", onWish(customRef(c)));
+    }
+    $("#customForm button[type=submit]").textContent = wishMode ? "Add to list" : "Save paint";
     openModal("customModal");
   }
   $("#cBrand").onchange = () => {
@@ -482,6 +507,12 @@
     if (!name) return;
     const brand = $("#cBrand").value;
     const dupe = findCustom(brand, name);
+    if (wishMode && dupe) {
+      if (!onWish(customRef(dupe))) state.wish.push(customRef(dupe));
+      closeModal("customModal");
+      save();
+      return toast(`${dupe.name} added to To Buy`);
+    }
     if (dupe && dupe.id !== editing) {
       toast("Already in My Paints, opening it");
       return openCustom(dupe.id);
@@ -491,23 +522,37 @@
       name,
       hex: $("#cHex").value,
       family: $("#cFamily").value,
-      qty: Math.max(0, Math.min(99, parseInt($("#cQty").value, 10) || 0)),
+      qty: wishMode ? 0 : Math.max(0, Math.min(99, parseInt($("#cQty").value, 10) || 0)),
       notes: $("#cNotes").value.trim(),
       link: draftLink,
     };
     if (editing) Object.assign(state.custom.find((x) => x.id === editing), data);
-    else state.custom.push(Object.assign({ id: uid() }, data));
+    else {
+      const c = Object.assign({ id: uid() }, data);
+      state.custom.push(c);
+      if (wishMode) state.wish.push(customRef(c));
+    }
     closeModal("customModal");
     save();
     if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
-    toast(editing ? "Paint updated" : "Paint added");
+    toast(editing ? "Paint updated" : wishMode ? "Added to To Buy" : "Paint added");
   };
   $("#cScheme").onclick = () => editing && openPicker(["c:" + editing]);
+  $("#cWish").onclick = () => {
+    if (!editing) return;
+    const r = "c:" + editing,
+      was = onWish(r);
+    toggleWish(r);
+    $("#cWish").textContent = was ? "+ To buy" : "✓ On To Buy list";
+    $("#cWish").classList.toggle("on", !was);
+    toast(was ? "Removed from To Buy" : "Added to To Buy");
+  };
   $("#cDelete").onclick = () => {
     if (!editing || !confirm("Delete this paint? It will also be removed from your schemes.")) return;
     const ref = "c:" + editing;
     state.custom = state.custom.filter((x) => x.id !== editing);
     state.schemes.forEach((s) => (s.paints = s.paints.filter((r) => r !== ref)));
+    state.wish = state.wish.filter((r) => r !== ref);
     closeModal("customModal");
     save();
     if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
@@ -520,10 +565,10 @@
       (a, b) => fi(a.family) - fi(b.family) || a.lum - b.lum,
     );
     const others = state.custom
-      .slice()
+      .filter((c) => c.qty > 0 || !onWish(customRef(c)))
       .sort((a, b) => a.brand.localeCompare(b.brand) || fi(a.family) - fi(b.family) || a.name.localeCompare(b.name));
     const total = cit.length + others.length;
-    $("#ownedCount").textContent = total ? `(${total})` : "";
+    $("#ownedCount").textContent = total || "";
     let html = "";
     if (cit.length)
       html += `<section class="typeGroup"><h2 class="typeTitle">Citadel <span class="cnt">${cit.length}</span></h2><div class="tilegrid">${cit.map(tile).join("")}</div></section>`;
@@ -581,7 +626,8 @@
       ? state.schemes
           .map((s) => {
             const items = s.paints.map(lookup).filter(Boolean);
-            return `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div>${
+            const need = items.filter((it) => !isOwned(it.ref) && !onWish(it.ref)).length;
+            return `<article class="scheme"><div class="schemeHead"><div><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3><p class="muted">${esc(s.notes || "No notes")}</p></div><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ Add ${need} unowned paint${need > 1 ? "s" : ""} to To Buy</button>` : ""}${
               items.length
                 ? groupScheme(items)
                     .map(
@@ -595,6 +641,23 @@
           .join("")
       : '<p class="muted">No schemes yet.</p>';
     $$(".chipOpen").forEach((b) => (b.onclick = () => openRef(parseRef(b.dataset.ref))));
+    $$(".schemeWish").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const s = state.schemes.find((x) => x.id === b.dataset.id);
+          if (!s) return;
+          const add = s.paints.filter((r) => lookup(r) && !isOwned(r) && !onWish(r));
+          state.wish.push(...add);
+          save();
+          toast(`Added ${add.length} to To Buy`, {
+            label: "Undo",
+            fn: () => {
+              state.wish = state.wish.filter((r) => !add.includes(r));
+              save();
+            },
+          });
+        }),
+    );
     $$(".chipRemove").forEach(
       (b) =>
         (b.onclick = () => {
@@ -688,6 +751,154 @@
     pickScheme(s.id);
   };
 
+  // ---------- To Buy (shopping list) ----------
+  // state.wish holds refs: a Citadel id, or "c:<id>" for another brand's paint.
+  function onWish(ref) {
+    return state.wish.includes(ref);
+  }
+  function toggleWish(ref) {
+    state.wish = onWish(ref) ? state.wish.filter((r) => r !== ref) : [...state.wish, ref];
+    save();
+  }
+  function isOwned(ref) {
+    if (typeof ref === "number") {
+      const p = PAINTS.find((x) => x.id === ref);
+      return !!(state.owned[ref] || (p && altOwned(p)));
+    }
+    const c = state.custom.find((x) => customRef(x) === ref);
+    return !!(c && c.qty > 0);
+  }
+  // Short alternative lines for the list, so you can grab a substitute if the store is out.
+  function altLine(p) {
+    const alts = Object.entries(p.alts || {}).filter((x) => x[1]);
+    return alts.length
+      ? `<span class="wishAlts">Or: ${alts.map(([b, n]) => `${esc(n)} <i>${brandAbbr(b)}</i>`).join(" · ")}</span>`
+      : "";
+  }
+  function haveLine(p) {
+    const mine = state.custom.filter(
+      (c) => c.qty > 0 && (c.link === p.id || (p.alts && p.alts[c.brand] && norm(p.alts[c.brand]) === norm(c.name))),
+    );
+    return mine.length
+      ? `<span class="wishHave">≈ You already own ${mine.map((c) => `${esc(c.name)} (${esc(c.brand)})`).join(", ")}</span>`
+      : "";
+  }
+  function wishGroups() {
+    const items = state.wish.map(lookup).filter(Boolean);
+    const groups = [];
+    types.forEach((t) => {
+      const list = items.filter((it) => it.p && it.p.type === t).sort((a, b) => byHue(a.p, b.p));
+      if (list.length) groups.push({ title: `Citadel ${t}`, list });
+    });
+    const others = items.filter((it) => it.custom);
+    [...new Set(others.map((it) => it.brand))].sort().forEach((b) => {
+      groups.push({
+        title: b,
+        list: others.filter((it) => it.brand === b).sort((a, c) => a.name.localeCompare(c.name)),
+      });
+    });
+    return groups;
+  }
+  function renderWish() {
+    const n = state.wish.filter((r) => lookup(r)).length;
+    $("#wishCount").textContent = n || "";
+    $("#shareList").disabled = !n;
+    const groups = wishGroups();
+    $("#wishList").innerHTML = groups.length
+      ? groups
+          .map(
+            (g) =>
+              `<h4 class="chipGroup">${esc(g.title)} <span>${g.list.length}</span></h4><div class="wishGroup">${g.list
+                .map((it) => {
+                  const sub = it.p
+                    ? `${altLine(it.p)}${haveLine(it.p)}`
+                    : it.custom.link != null && PAINTS.find((x) => x.id === it.custom.link)
+                      ? `<span class="wishAlts">Alternative to Citadel ${esc(PAINTS.find((x) => x.id === it.custom.link).name)}</span>`
+                      : "";
+                  return `<div class="wishRow"><button type="button" class="wishOpen" data-ref="${it.ref}"><span class="wishSw" style="background:${it.bg || it.hex}"></span><span class="wishText"><b>${esc(it.name)}</b><small>${it.p ? `Citadel ${it.p.range}` : esc(it.brand)}</small></span></button><button type="button" class="gotIt" data-ref="${it.ref}" aria-label="Got ${esc(it.name)}">✓ Got it</button><button type="button" class="wishRemove" data-ref="${it.ref}" aria-label="Remove ${esc(it.name)} from To Buy">×</button>${sub ? `<div class="wishSub">${sub}</div>` : ""}</div>`;
+                })
+                .join("")}</div>`,
+          )
+          .join("")
+      : '<p class="muted wishEmpty">Your list is empty. Add paints with “+ To buy” on any paint, the To buy button in Select mode, “+ Add unowned paints” on a scheme, or “+ Add” above.</p>';
+    $$("#wishList .wishOpen").forEach((b) => (b.onclick = () => openRef(parseRef(b.dataset.ref))));
+    $$("#wishList .wishRemove").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = parseRef(b.dataset.ref),
+            i = state.wish.indexOf(r);
+          state.wish.splice(i, 1);
+          save();
+          toast("Removed from To Buy", {
+            label: "Undo",
+            fn: () => {
+              state.wish.splice(i, 0, r);
+              save();
+            },
+          });
+        }),
+    );
+    $$("#wishList .gotIt").forEach((b) => (b.onclick = () => gotIt(parseRef(b.dataset.ref))));
+  }
+  // Bought it: count it as owned (+1) and take it off the list, with Undo for mis-taps.
+  function gotIt(r) {
+    const i = state.wish.indexOf(r);
+    if (i < 0) return;
+    let undo;
+    if (typeof r === "number") {
+      const before = state.owned[r];
+      state.owned[r] = (before || 0) + 1;
+      undo = () => (before ? (state.owned[r] = before) : delete state.owned[r]);
+    } else {
+      const c = state.custom.find((x) => customRef(x) === r);
+      const before = c.qty;
+      c.qty = (c.qty || 0) + 1;
+      undo = () => (c.qty = before);
+    }
+    state.wish.splice(i, 1);
+    save();
+    const it = lookup(r);
+    toast(`${it ? it.name : "Paint"} moved to My Paints`, {
+      label: "Undo",
+      fn: () => {
+        undo();
+        state.wish.splice(i, 0, r);
+        save();
+      },
+    });
+  }
+  function listText() {
+    const lines = ["Paint Forge: to buy", ""];
+    wishGroups().forEach((g) => {
+      lines.push(g.title);
+      g.list.forEach((it) => {
+        let l = `- ${it.name}`;
+        if (it.p) {
+          const alts = Object.entries(it.p.alts || {}).filter((x) => x[1]);
+          if (alts.length) l += ` (or ${alts.map(([b, n]) => `${b} ${n}`).join("; ")})`;
+        }
+        lines.push(l);
+      });
+      lines.push("");
+    });
+    return lines.join("\n").trim();
+  }
+  $("#shareList").onclick = async () => {
+    const text = listText();
+    try {
+      if (navigator.share) return await navigator.share({ title: "Paint Forge: to buy", text });
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("List copied. Paste it into a note or message.");
+    } catch (e) {
+      toast("Couldn't share the list on this device");
+    }
+  };
+  $("#addWish").onclick = () => openCustom(null, null, true);
+
   // ---------- Select mode ----------
   let selecting = false;
   const selected = new Set();
@@ -716,12 +927,20 @@
     $("#selBar").classList.toggle("show", selecting);
     $("#selCount").textContent = n ? `${n} selected` : "Tap paints to select";
     $("#selScheme").disabled = !n;
+    $("#selWish").disabled = !n;
     const anyCit = [...selected].some((r) => typeof r === "number" && !state.owned[r]);
     $("#selOwned").disabled = !anyCit;
   }
   $$(".selectToggle").forEach((b) => (b.onclick = () => (selecting ? stopSelecting() : startSelecting())));
   $("#selDone").onclick = stopSelecting;
   $("#selScheme").onclick = () => selected.size && openPicker([...selected]);
+  $("#selWish").onclick = () => {
+    const add = [...selected].filter((r) => !onWish(r));
+    state.wish.push(...add);
+    save();
+    stopSelecting();
+    toast(add.length ? `Added ${add.length} to To Buy` : "Already on To Buy");
+  };
   $("#selOwned").onclick = () => {
     let n = 0;
     selected.forEach((r) => {
@@ -739,6 +958,7 @@
   function renderAll() {
     renderLibrary();
     renderOwned();
+    renderWish();
     renderSchemes();
     if (selecting) updateSelBar();
   }
@@ -749,8 +969,15 @@
         b.classList.add("active");
         $("#" + b.dataset.tab).classList.add("active");
         if (selecting && !["library", "owned"].includes(b.dataset.tab)) stopSelecting();
+        window.scrollTo(0, 0);
       }),
   );
+  $("#backupBtn").onclick = () => {
+    $$("nav button,.tab").forEach((x) => x.classList.remove("active"));
+    $("#backup").classList.add("active");
+    if (selecting) stopSelecting();
+    window.scrollTo(0, 0);
+  };
   $("#search").addEventListener("input", renderLibrary);
   $("#hueBtn").onclick = () => {
     state.view = state.view === "hue" ? "type" : "hue";
@@ -793,7 +1020,7 @@
     e.target.value = "";
   };
   $("#reset").onclick = () => {
-    if (confirm("Delete inventory, other-brand paints and schemes from this browser?")) {
+    if (confirm("Delete inventory, other-brand paints, schemes and your To Buy list from this browser?")) {
       state = blank();
       save();
     }

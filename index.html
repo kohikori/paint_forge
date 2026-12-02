@@ -27,12 +27,16 @@
           <h1>Paint Forge</h1>
           <p>Citadel-first color library & scheme planner</p>
         </div>
-        <button id="theme" aria-label="Toggle theme">◐</button>
+        <div class="headIcons">
+          <button id="backupBtn" class="iconBtn" type="button" aria-label="Backup and settings" title="Backup and settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="theme" aria-label="Toggle theme">◐</button>
+        </div>
       </header>
       <nav>
         <button data-tab="library" class="active">Library</button
-        ><button data-tab="owned">My Paints <span id="ownedCount"></span></button
-        ><button data-tab="schemes">Schemes</button><button data-tab="backup">Backup</button>
+        ><button data-tab="owned">My Paints <span id="ownedCount" class="navCnt"></span></button
+        ><button data-tab="shopping">To Buy <span id="wishCount" class="navCnt"></span></button
+        ><button data-tab="schemes">Schemes</button>
       </nav>
       <main>
         <section id="library" class="tab active">
@@ -69,6 +73,19 @@
             </div>
           </div>
           <div id="ownedGrid"></div>
+        </section>
+        <section id="shopping" class="tab">
+          <div class="schemeHead">
+            <div>
+              <h2>To Buy</h2>
+              <p class="muted">Tick paints off as you buy them and they move to My Paints.</p>
+            </div>
+            <div class="headBtns">
+              <button id="shareList" class="secondary" type="button">Share list</button>
+              <button id="addWish" class="primary" type="button">+ Add</button>
+            </div>
+          </div>
+          <div id="wishList"></div>
         </section>
         <section id="schemes" class="tab">
           <div class="schemeHead">
@@ -185,12 +202,13 @@
             <div class="formRow">
               <label>Colour<span class="colorField"><input id="cHex" type="color" value="#7a6a55" /><code id="cHexText">#7a6a55</code></span></label>
               <label>Colour family<select id="cFamily"></select></label>
-              <label>Owned<input id="cQty" type="number" min="0" max="99" value="1" inputmode="numeric" /></label>
+              <label id="cQtyWrap">Owned<input id="cQty" type="number" min="0" max="99" value="1" inputmode="numeric" /></label>
             </div>
             <label>Notes<textarea id="cNotes" maxlength="500" placeholder="Where you used it, mixes, thinning…"></textarea></label>
             <div class="formActions">
               <button class="primary" type="submit">Save paint</button>
               <button id="cScheme" class="secondary" type="button">Add to scheme</button>
+              <button id="cWish" class="secondary" type="button">+ To buy</button>
               <button id="cDelete" class="danger" type="button">Delete</button>
             </div>
           </div>
@@ -200,11 +218,12 @@
         <span id="selCount">0 selected</span>
         <div class="selBtns">
           <button id="selOwned" class="secondary" type="button">Mark owned</button>
+          <button id="selWish" class="secondary" type="button">To buy</button>
           <button id="selScheme" class="primary" type="button">Add to scheme</button>
           <button id="selDone" class="close" type="button" aria-label="Stop selecting">×</button>
         </div>
       </div>
-      <div id="toast" aria-live="polite"></div>
+      <div id="toast" aria-live="polite"><span id="toastMsg"></span><button id="toastAct" type="button" hidden></button></div>
     </div>
   </body>
 </html>

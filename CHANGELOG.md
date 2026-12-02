@@ -8,6 +8,18 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.11
+- New **To Buy** tab: a shopping list grouped like store shelves (Citadel Base, Layer, Shade…, then
+  other brands). Each Citadel paint lists its alternatives, and flags any you already own.
+- Add to the list from a paint's details ("+ To buy"), Select mode ("To buy"), a scheme
+  ("+ Add N unowned paints to To Buy"), or "+ Add" on the To Buy tab for any brand.
+- "Got it" marks the paint owned and moves it to My Paints, with Undo. "Share list" sends or copies
+  the list as text.
+- Library tiles on the list show a "To buy" tag.
+- Backup moved to a button in the header (next to the theme toggle) to make room for the new tab.
+  Tab counts are now small badges.
+- Changed: `index.html`, `app.js`, `styles.css`, `sw.js`, `README.md`, `CHANGELOG.md`
+
 ## v1.10
 - Library toolbar is compact: search, then one row of small pills (Type, Colour, Owned, By hue), with
   Select on the right. On a phone everything fits without swiping and the paints start much higher up.
