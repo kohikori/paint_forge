@@ -134,7 +134,7 @@
       <div id="schemeModal" class="modal" aria-hidden="true">
         <form id="schemeForm" class="sheet" role="dialog" aria-modal="true" aria-label="New paint scheme">
           <div class="sheetBar">
-            <h2>New paint scheme</h2>
+            <h2 id="schemeFormTitle">New paint scheme</h2>
             <button type="button" class="close" id="closeScheme" aria-label="Close">×</button>
           </div>
           <div class="sheetBody">
@@ -147,10 +147,11 @@
           ><label
             >Notes<textarea
               id="schemeNotes"
-              maxlength="500"
+              maxlength="2000"
+              rows="6"
               placeholder="Armor, leather, lenses, basing…"
             ></textarea></label
-          ><button class="primary" type="submit">Create scheme</button>
+          ><button id="schemeSubmit" class="primary" type="submit">Create scheme</button>
           </div>
         </form>
       </div>

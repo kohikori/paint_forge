@@ -1985,3 +1985,42 @@ textarea,
 form input {
   font-size: 16px;
 }
+
+/* ---------- v1.16: scheme notes ---------- */
+.schemeActs {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.schemeActs button {
+  padding: 7px 12px;
+}
+.schemeNoteBox,
+.addNotes {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.schemeNoteBox {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.addNotes {
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--muted);
+}
+#schemeNotes {
+  min-height: 130px;
+  resize: vertical;
+}

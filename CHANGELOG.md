@@ -8,6 +8,11 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.16
+- Scheme notes: each scheme now shows its notes in their own box under the name (line breaks kept).
+  Tap the box to edit, or "+ Add notes" if there aren't any yet.
+- New Edit button on each scheme to change its name and notes.
+
 ## v1.15
 - Phone fit, the real fix: the page wasn't wider than the screen, it was zoomed in. iPhone Safari zooms
   in when you tap a text box with text under 16px (the search box was 15px) and stays zoomed afterwards.

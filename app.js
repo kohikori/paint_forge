@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.15"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.16"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -622,7 +622,7 @@
           .map((s) => {
             const items = s.paints.map(lookup).filter(Boolean);
             const need = items.filter((it) => !isOwned(it.ref) && !onWish(it.ref)).length;
-            return `<article class="scheme" data-id="${s.id}"><div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3>${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div><div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
+            return `<article class="scheme" data-id="${s.id}"><div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3></button><div class="schemeActs"><button type="button" class="secondary editDetails" data-id="${s.id}">Edit</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div></div>${s.notes ? `<button type="button" class="schemeNoteBox editDetails" data-id="${s.id}" aria-label="Edit notes">${esc(s.notes)}</button>` : `<button type="button" class="addNotes editDetails" data-id="${s.id}">+ Add notes</button>`}<div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
               items.length
                 ? groupScheme(items)
                     .map(
@@ -637,6 +637,7 @@
       : '<p class="muted">No schemes yet.</p>';
     $$(".chipOpen").forEach((b) => (b.onclick = () => openRef(parseRef(b.dataset.ref))));
     $$(".editScheme").forEach((b) => (b.onclick = () => editSchemePaints(b.dataset.id)));
+    $$(".editDetails").forEach((b) => (b.onclick = () => openSchemeForm(b.dataset.id)));
     $$(".schemeWish").forEach(
       (b) =>
         (b.onclick = () => {
@@ -1037,11 +1038,34 @@
     state.view = state.view === "hue" ? "type" : "hue";
     save();
   };
-  $("#newScheme").onclick = () => openModal("schemeModal");
+  // One form for new schemes and for editing an existing scheme's name and notes.
+  let detailsId = null;
+  function openSchemeForm(id) {
+    const s = id && state.schemes.find((x) => x.id === id);
+    detailsId = s ? s.id : null;
+    $("#schemeName").value = s ? s.name : "";
+    $("#schemeNotes").value = s ? s.notes || "" : "";
+    $("#schemeFormTitle").textContent = s ? "Edit scheme" : "New paint scheme";
+    $("#schemeSubmit").textContent = s ? "Save changes" : "Create scheme";
+    openModal("schemeModal");
+    if (s && !s.notes) setTimeout(() => $("#schemeNotes").focus(), 250);
+  }
+  $("#newScheme").onclick = () => openSchemeForm(null);
   $("#schemeForm").onsubmit = (e) => {
     e.preventDefault();
     let n = $("#schemeName").value.trim();
     if (!n) return;
+    if (detailsId) {
+      const es = state.schemes.find((x) => x.id === detailsId);
+      detailsId = null;
+      closeModal("schemeModal");
+      if (!es) return;
+      es.name = n;
+      es.notes = $("#schemeNotes").value.trim();
+      save();
+      toast(`Saved ${es.name}`);
+      return;
+    }
     const s = newScheme(n, $("#schemeNotes").value.trim());
     e.target.reset();
     closeModal("schemeModal");
