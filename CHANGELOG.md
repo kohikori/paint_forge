@@ -8,6 +8,11 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.15
+- Phone fit, the real fix: the page wasn't wider than the screen, it was zoomed in. iPhone Safari zooms
+  in when you tap a text box with text under 16px (the search box was 15px) and stays zoomed afterwards.
+  All text boxes and drop-downs are now 16px, so tapping them no longer zooms the page.
+
 ## v1.14
 - Phone layout: fixed the page being wider than the screen (the tab row couldn't shrink below its text,
   which pushed pages off-centre on iPhone). The page can no longer scroll sideways. Slightly wider side
