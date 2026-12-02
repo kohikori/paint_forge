@@ -8,6 +8,11 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.12
+- Schemes: the × on each paint tile has a much larger (44 × 44) tap area in the tile's corner, so it's
+  easy to hit. Removing a paint shows an Undo.
+- Changed: `app.js`, `styles.css`, `sw.js`, `CHANGELOG.md`
+
 ## v1.11
 - New **To Buy** tab: a shopping list grouped like store shelves (Citadel Base, Layer, Shade…, then
   other brands). Each Citadel paint lists its alternatives, and flags any you already own.

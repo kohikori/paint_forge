@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.11"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.12"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -664,8 +664,17 @@
           const s = state.schemes.find((x) => x.id === b.dataset.scheme);
           const ref = parseRef(b.dataset.ref);
           if (!s) return;
+          const i = s.paints.indexOf(ref);
           s.paints = s.paints.filter((r) => r !== ref);
           save();
+          const it = lookup(ref);
+          toast(`Removed ${it ? it.name : "paint"} from ${s.name}`, {
+            label: "Undo",
+            fn: () => {
+              if (!s.paints.includes(ref)) s.paints.splice(i, 0, ref);
+              save();
+            },
+          });
         }),
     );
     $$(".delScheme").forEach(
