@@ -8,6 +8,15 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.10
+- Library toolbar is compact: search, then one row of small pills (Type, Colour, Owned, By hue), with
+  Select on the right. On a phone everything fits without swiping and the paints start much higher up.
+- Type and Colour filters are multi-select: tap a pill to open a panel, tick as many as you like, and the
+  "Show N paints" button counts matches as you go. "Clear filters" appears next to the count when any
+  filter is on.
+- "By type / By hue" switch replaced by a single "By hue" toggle (off = grouped by type).
+- Changed: `index.html`, `app.js`, `styles.css`, `sw.js`, `CHANGELOG.md`
+
 ## v1.9
 - Library: "By type / By hue" switch next to Owned only. By hue shows every paint in one grid in
   colour-wheel order; the app remembers your choice.

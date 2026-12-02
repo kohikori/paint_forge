@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.9"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.10"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], dark: false, view: "type" });
 
@@ -68,8 +68,6 @@
       "Bronze",
     ],
     types = ["Base", "Layer", "Shade", "Contrast", "Metallic", "Dry"];
-  families.forEach((x) => $("#family").insertAdjacentHTML("beforeend", `<option>${x}</option>`));
-  types.forEach((x) => $("#type").insertAdjacentHTML("beforeend", `<option>${x}</option>`));
 
   // ---------- Other brands ----------
   const BRANDS = [
@@ -198,18 +196,95 @@
     );
   }
 
+  // ---------- Filters (multi-select) ----------
+  const pickTypes = new Set(),
+    pickFams = new Set();
+  let ownedOnly = false;
+  // A representative swatch for each colour family: its middle paint by lightness.
+  const famSwatch = {};
+  families.forEach((f) => {
+    const ps = PAINTS.filter((p) => p.family === f && p.type !== "Contrast").sort((a, b) => a.lum - b.lum);
+    const mid = ps[Math.floor(ps.length / 2)] || PAINTS.find((p) => p.family === f);
+    famSwatch[f] = mid ? mid.bg || mid.hex : "#999";
+  });
+  const typeLetter = { Base: "B", Layer: "L", Shade: "S", Contrast: "C", Metallic: "M", Dry: "D" };
+  function pillLabel(base, set) {
+    const v = [...set];
+    return v.length === 0 ? base : v.length === 1 ? v[0] : `${v[0]} +${v.length - 1}`;
+  }
+  function renderToolbar() {
+    $("#typeBtn").textContent = pillLabel("Type", pickTypes);
+    $("#famBtn").textContent = pillLabel("Colour", pickFams);
+    $("#typeBtn").classList.toggle("on", pickTypes.size > 0);
+    $("#famBtn").classList.toggle("on", pickFams.size > 0);
+    $("#ownedOnly").setAttribute("aria-pressed", String(ownedOnly));
+    $("#clearFilters").hidden = !(pickTypes.size || pickFams.size || ownedOnly || $("#search").value);
+  }
+  let filterKind = null; // "type" or "family"
+  function openFilter(kind) {
+    filterKind = kind;
+    $("#filterTitle").textContent = kind === "type" ? "Paint type" : "Colour";
+    renderFilterOpts();
+    openModal("filterModal");
+  }
+  function renderFilterOpts() {
+    const set = filterKind === "type" ? pickTypes : pickFams;
+    const opts = filterKind === "type" ? types : families;
+    $("#filterOpts").className = "filterOpts " + (filterKind === "type" ? "isType" : "isFam");
+    $("#filterOpts").innerHTML = opts
+      .map((o) => {
+        const mark =
+          filterKind === "type"
+            ? `<i class="tb tb-${o === "Metallic" ? "Metal" : o}">${typeLetter[o]}</i>`
+            : `<i class="dot" style="background:${famSwatch[o]}"></i>`;
+        return `<button type="button" class="opt" data-v="${o}" aria-pressed="${set.has(o)}">${mark}<span>${o}</span><b class="optTick">✓</b></button>`;
+      })
+      .join("");
+    $$("#filterOpts .opt").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const v = b.dataset.v;
+          set.has(v) ? set.delete(v) : set.add(v);
+          b.setAttribute("aria-pressed", String(set.has(v)));
+          renderLibrary();
+          updateFilterCount();
+        }),
+    );
+    updateFilterCount();
+  }
+  function updateFilterCount() {
+    const n = filtered().length;
+    $("#filterDone").textContent = `Show ${n} paint${n === 1 ? "" : "s"}`;
+  }
+  $("#typeBtn").onclick = () => openFilter("type");
+  $("#famBtn").onclick = () => openFilter("family");
+  $("#filterDone").onclick = () => closeModal("filterModal");
+  $("#filterClear").onclick = () => {
+    (filterKind === "type" ? pickTypes : pickFams).clear();
+    renderFilterOpts();
+    renderLibrary();
+  };
+  $("#ownedOnly").onclick = () => {
+    ownedOnly = !ownedOnly;
+    renderLibrary();
+  };
+  $("#clearFilters").onclick = () => {
+    pickTypes.clear();
+    pickFams.clear();
+    ownedOnly = false;
+    $("#search").value = "";
+    renderLibrary();
+  };
+
   // ---------- Library ----------
   function filtered() {
-    let q = $("#search").value.toLowerCase(),
-      f = $("#family").value,
-      t = $("#type").value,
-      o = $("#ownedOnly").checked;
+    let q = $("#search").value.toLowerCase();
     return PAINTS.filter(
       (p) =>
         (!q || [p.name, ...Object.values(p.alts)].join(" ").toLowerCase().includes(q)) &&
-        (!f || p.family === f) &&
-        (!t || p.type === t) &&
-        (!o || state.owned[p.id] || altOwned(p)),
+        (!pickFams.size || pickFams.has(p.family)) &&
+        (!pickTypes.size || pickTypes.has(p.type)) &&
+        (!ownedOnly || state.owned[p.id] || altOwned(p)),
     );
   }
   const fi = (f) => {
@@ -222,8 +297,9 @@
   const byHue = (a, b) => fi(a.family) - fi(b.family) || a.lum - b.lum || a.hue - b.hue;
   function renderLibrary() {
     let ps = filtered();
-    $("#status").textContent = `${ps.length} paints shown · ${PAINTS.length} current Citadel paints`;
-    $$(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === (state.view || "type"))));
+    $("#status").textContent = `${ps.length} of ${PAINTS.length} paints`;
+    renderToolbar();
+    $("#hueBtn").setAttribute("aria-pressed", String(state.view === "hue"));
     // Letter badges: shown when paints of every type are mixed together (By hue),
     // hidden when grouped by type, except Metallic, which mixes Base and Layer paints.
     $("#grid").classList.toggle("byType", state.view !== "hue");
@@ -675,17 +751,11 @@
         if (selecting && !["library", "owned"].includes(b.dataset.tab)) stopSelecting();
       }),
   );
-  ["search", "family", "type", "ownedOnly"].forEach((id) =>
-    $("#" + id).addEventListener(id === "search" ? "input" : "change", renderLibrary),
-  );
-  $$(".seg button").forEach(
-    (b) =>
-      (b.onclick = () => {
-        if (state.view === b.dataset.view) return;
-        state.view = b.dataset.view;
-        save();
-      }),
-  );
+  $("#search").addEventListener("input", renderLibrary);
+  $("#hueBtn").onclick = () => {
+    state.view = state.view === "hue" ? "type" : "hue";
+    save();
+  };
   $("#newScheme").onclick = () => openModal("schemeModal");
   $("#schemeForm").onsubmit = (e) => {
     e.preventDefault();

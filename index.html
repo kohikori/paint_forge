@@ -37,13 +37,19 @@
       <main>
         <section id="library" class="tab active">
           <div class="controls">
-            <input id="search" type="search" placeholder="Search paint or alternative…" /><select id="type">
-              <option value="">All paint types</option></select
-            ><select id="family">
-              <option value="">All colors</option></select
-            ><div class="filterRow"><label class="check"><input id="ownedOnly" type="checkbox" /> Owned only</label><div class="seg" role="group" aria-label="Arrange paints"><button type="button" data-view="type" aria-pressed="true">By type</button><button type="button" data-view="hue" aria-pressed="false">By hue</button></div><button class="selectToggle secondary" type="button">Select</button></div>
+            <input id="search" type="search" placeholder="Search paint or alternative…" aria-label="Search paints" />
+            <div class="pillRow" role="toolbar" aria-label="Filters and view">
+              <button id="typeBtn" class="pill drop" type="button" aria-haspopup="dialog">Type</button>
+              <button id="famBtn" class="pill drop" type="button" aria-haspopup="dialog">Colour</button>
+              <button id="ownedOnly" class="pill toggle" type="button" aria-pressed="false">Owned</button>
+              <button id="hueBtn" class="pill toggle" type="button" aria-pressed="false" title="Show every paint in one grid, in colour order">By hue</button>
+              <button class="selectToggle pill strong wideOnly" type="button">Select</button>
+            </div>
           </div>
-          <p id="status" class="status"></p>
+          <div class="statusRow">
+            <p class="status"><span id="status"></span> <button id="clearFilters" class="linkBtn" type="button" hidden>Clear filters</button></p>
+            <button class="selectToggle pill strong narrowOnly" type="button">Select</button>
+          </div>
           <div class="legend" id="legend">
             <span><i class="tb tb-Base">B</i>Base</span><span><i class="tb tb-Layer">L</i>Layer</span
             ><span><i class="tb tb-Shade">S</i>Shade</span><span><i class="tb tb-Contrast">C</i>Contrast</span
@@ -129,6 +135,22 @@
           ><button class="primary" type="submit">Create scheme</button>
           </div>
         </form>
+      </div>
+      <div id="filterModal" class="modal" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="filterTitle">
+          <div class="sheetBar">
+            <h2 id="filterTitle">Paint type</h2>
+            <button type="button" class="close" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody">
+            <p class="muted pickHint">Choose as many as you like. Leave all unticked to show everything.</p>
+            <div id="filterOpts" class="filterOpts"></div>
+            <div class="formActions filterActions">
+              <button id="filterClear" class="secondary" type="button">Clear</button>
+              <button id="filterDone" class="primary" type="button">Show paints</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div id="pickModal" class="modal" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickTitle">

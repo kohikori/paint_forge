@@ -1216,42 +1216,6 @@ select::-ms-expand {
   margin-top: 10px;
 }
 
-/* Library filters: "Owned only" and Select share one row. */
-.controls {
-  grid-template-columns: 2fr 1fr 1fr auto;
-  align-items: center;
-}
-.filterRow {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 14px;
-}
-.controls .check {
-  gap: 8px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.controls .check input {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  margin: 0;
-  flex: none;
-  accent-color: var(--accent);
-}
-#library .status {
-  margin: 0 0 8px;
-}
-@media (max-width: 650px) {
-  .controls {
-    grid-template-columns: 1fr 1fr;
-  }
-  .filterRow {
-    grid-column: 1 / -1;
-    justify-content: space-between;
-  }
-}
 .appVersion {
   margin-top: 18px;
   font-size: 12.5px;
@@ -1295,21 +1259,242 @@ body.dark .seg button[aria-pressed="true"] {
 .legend[hidden] {
   display: none;
 }
-@media (max-width: 650px) {
-  .filterRow {
-    flex-wrap: wrap;
-    row-gap: 10px;
+
+/* ---------- Library toolbar (v1.10) ----------
+   Desktop: search and one row of pills on a single line.
+   Phone: search, then one swipeable row of compact pills. */
+#library .controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+#library .controls #search {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+}
+.pillRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.pill {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+.pill.drop {
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1.2l4 4 4-4' fill='none' stroke='%236d685e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 10px 7px;
+}
+.pill.drop.on,
+.pill.toggle[aria-pressed="true"] {
+  border-color: var(--accent2);
+  background-color: color-mix(in srgb, var(--accent2) 12%, var(--card));
+  color: var(--ink);
+}
+.pill.toggle[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+.pill.strong {
+  background: var(--accent2);
+  border-color: var(--accent2);
+  color: #fff;
+}
+body.dark .pill.strong {
+  color: #10161a;
+}
+.pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pillRow .seg {
+  height: 36px;
+  align-items: stretch;
+}
+.pillRow .seg button {
+  padding: 0 12px;
+}
+#library .status {
+  margin: 0 0 8px;
+}
+#library .status .linkBtn {
+  font-size: 13px;
+  margin-left: 4px;
+}
+@media (max-width: 760px) {
+  #library .controls {
+    display: block;
   }
-  .filterRow .check {
-    margin-right: auto;
+  #library .controls #search {
+    width: 100%;
+    height: 42px;
+  }
+  .pillRow {
+    margin: 10px -14px 0;
+    padding: 2px 14px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pillRow::-webkit-scrollbar {
+    display: none;
+  }
+  .pill,
+  .pillRow .seg {
+    height: 34px;
+  }
+  .pill {
+    font-size: 13.5px;
+    padding: 0 12px;
+  }
+  .pill.drop {
+    padding-right: 28px;
+    background-position: right 11px center;
   }
 }
-@media (max-width: 400px) {
-  .filterRow .seg {
-    order: 3;
-    width: 100%;
+
+/* ---------- Filter panel ---------- */
+.filterOpts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+}
+.opt span {
+  flex: 1;
+}
+.opt .tb {
+  position: static;
+  flex: none;
+}
+.tb-Metal {
+  background: linear-gradient(135deg, #e6e6e6, #7d7d7d 55%, #3a3a3a);
+}
+.opt .dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 1px #0003;
+}
+.optTick {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: transparent;
+  border: 1.5px solid var(--line);
+  flex: none;
+}
+.opt[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+}
+.opt[aria-pressed="true"] .optTick {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.filterActions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+.filterActions .primary {
+  min-width: 150px;
+}
+@media (max-width: 480px) {
+  .filterOpts {
+    grid-template-columns: 1fr 1fr;
   }
-  .filterRow .seg button {
+  .filterActions > * {
     flex: 1;
+  }
+}
+
+/* v1.10 phone fit: everything visible without swiping. */
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  margin: 0 0 8px;
+}
+.statusRow .status {
+  margin: 0 !important;
+}
+.narrowOnly {
+  display: none;
+}
+@media (max-width: 760px) {
+  .wideOnly {
+    display: none;
+  }
+  .narrowOnly {
+    display: inline-block;
+  }
+  .pillRow {
+    margin: 10px 0 0;
+    padding: 0;
+    overflow: visible;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .pill.drop {
+    padding-right: 26px;
+    background-position: right 10px center;
+  }
+  .statusRow {
+    margin-top: 10px;
+  }
+  .statusRow .pill {
+    height: 32px;
+  }
+}
+/* Filter panel: keep Clear / Show pinned to the bottom of the panel. */
+.filterActions {
+  position: sticky;
+  bottom: -20px;
+  margin: 16px -22px -22px;
+  padding: 12px 22px 16px;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 650px) {
+  .filterActions {
+    margin: 16px -18px -20px;
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
   }
 }
