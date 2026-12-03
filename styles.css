@@ -2024,3 +2024,60 @@ form input {
   min-height: 130px;
   resize: vertical;
 }
+
+/* ---------- v1.17: phone filter row ----------
+   Four equal pills that span the full width of the search box, and Select sitting directly
+   under "By hue" at the same width and height, with the paint count beside it. */
+@media (max-width: 760px) {
+  .pillRow,
+  .statusRow {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+  }
+  .pillRow .pill {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 0 6px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pillRow .pill.drop {
+    padding: 0 20px 0 8px;
+    background-position: right 9px center;
+  }
+  .statusRow {
+    margin: 12px 0 10px;
+  }
+  .statusRow .status {
+    grid-column: 1 / 4;
+    min-width: 0;
+  }
+  .statusRow .selectToggle.narrowOnly {
+    grid-column: 4;
+    width: 100%;
+    height: 38px;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 350px) {
+  .pillRow,
+  .statusRow {
+    gap: 6px;
+  }
+  .pillRow .pill,
+  .statusRow .selectToggle.narrowOnly {
+    font-size: 12px;
+  }
+  .pillRow .pill.drop {
+    padding: 0 15px 0 5px;
+    background-position: right 6px center;
+    background-size: 8px 6px;
+  }
+  .pill.toggle[aria-pressed="true"]::before {
+    content: "✓";
+  }
+}

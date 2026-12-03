@@ -8,6 +8,11 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.17
+- Phone filter row: Type, Colour, Owned and By hue are now four equal-width pills spanning the
+  full width of the search box. Select sits directly under By hue at the same size, with the paint
+  count beside it.
+
 ## v1.16
 - Scheme notes: each scheme now shows its notes in their own box under the name (line breaks kept).
   Tap the box to edit, or "+ Add notes" if there aren't any yet.
