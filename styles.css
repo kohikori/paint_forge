@@ -2528,3 +2528,6 @@ form input {
 #areaModal .sheetFoot {
   justify-content: flex-end;
 }
+#areaNew {
+  margin: 0 0 14px;
+}

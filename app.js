@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.20"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.21"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 

@@ -8,6 +8,11 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.21
+- What went where: the "Add area" box now sits at the top of the editor, so there's no scrolling to
+  the bottom to add an area. New areas still go at the end of the list, and the editor scrolls to
+  them with their paint list open.
+
 ## v1.20
 - Copy a scheme: the New scheme form has a "Start from" choice. Pick "Copy of …" to start with that
   scheme's paints, notes and what went where (not its photos), then adjust the paint list.

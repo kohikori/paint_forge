@@ -4,7 +4,7 @@
 // newest files from GitHub (checked with the server, never a stale browser copy);
 // when you're offline the last good copy is used. Bumping VERSION is no longer needed
 // for updates to show up, but it does clear out old cached files.
-const VERSION = 'paint-forge-1.20'; // keep in step with APP_VERSION in app.js
+const VERSION = 'paint-forge-1.21'; // keep in step with APP_VERSION in app.js
 
 const FILES = [
   './',
