@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.19"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.20"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -12,6 +12,7 @@
     x.schemes.forEach((s) => {
       if (!Array.isArray(s.paints)) s.paints = [];
       if (!Array.isArray(s.photos)) s.photos = [];
+      if (!Array.isArray(s.areas)) s.areas = [];
     });
     return x;
   }
@@ -361,6 +362,18 @@
     const items = s.paints.map(lookup).filter(Boolean);
     let t = `${s.name}: paint scheme\n`;
     if (s.notes) t += `\n${s.notes}\n`;
+    if (s.areas.length) {
+      t += "\nWhat went where\n";
+      s.areas.forEach((a) => {
+        t += `\n${a.name}\n`;
+        a.steps.forEach((st, i) => {
+          const it = lookup(st.ref);
+          if (!it) return;
+          t += `${i + 1}. ${st.role}: ${it.brand === "Citadel" ? it.name : `${it.name} (${it.brand})`}${st.note ? ` (${st.note})` : ""}\n`;
+        });
+      });
+      if (items.length) t += "\nAll paints\n";
+    }
     if (items.length) {
       t += "\n";
       groupScheme(items).forEach((g) => {
@@ -422,13 +435,15 @@
     }
     return out;
   }
-  // One shareable image: cover photo on top, then the scheme name, notes and every paint with its swatch.
+  // One shareable image: cover photo on top, then the scheme name, notes, what went where and every
+  // paint with its swatch. The layout runs twice: once to measure the height, once to draw.
   async function makeCard(s) {
     const W = 1080,
       P = 72,
       colW = (W - P * 2 - 40) / 2;
     const items = s.paints.map(lookup).filter(Boolean);
     const groups = items.length ? groupScheme(items) : [];
+    const areas = s.areas.filter((a) => a.steps.some((st) => lookup(st.ref)));
     try {
       await document.fonts.load('64px "PFCinzel"');
     } catch (e) {}
@@ -438,91 +453,166 @@
         photo = await loadImage(await photoUrl(s.photos[0], "full"));
       } catch (e) {}
     }
+    const F = {
+      head: '600 64px "PFCinzel", Georgia, serif',
+      sect: '600 38px "PFCinzel", Georgia, serif',
+      body: '400 32px -apple-system, "Segoe UI", Roboto, sans-serif',
+      small: '600 24px -apple-system, "Segoe UI", Roboto, sans-serif',
+      paint: '500 30px -apple-system, "Segoe UI", Roboto, sans-serif',
+      note: 'italic 400 26px -apple-system, "Segoe UI", Roboto, sans-serif',
+    };
+    const photoH = photo ? Math.round(Math.min(1.25, photo.naturalHeight / photo.naturalWidth) * W) : 0;
     const c = document.createElement("canvas"),
       ctx = c.getContext("2d");
-    const head = '600 64px "PFCinzel", Georgia, serif',
-      body = '400 32px -apple-system, "Segoe UI", Roboto, sans-serif',
-      small = '600 24px -apple-system, "Segoe UI", Roboto, sans-serif',
-      paint = '500 30px -apple-system, "Segoe UI", Roboto, sans-serif';
-    ctx.font = head;
-    const titleLines = wrapLines(ctx, s.name, W - P * 2, 2);
-    ctx.font = body;
-    const noteLines = s.notes ? wrapLines(ctx, s.notes, W - P * 2, 6) : [];
-    const photoH = photo ? Math.round(Math.min(1.25, photo.naturalHeight / photo.naturalWidth) * W) : 0;
-    let h = photoH + P + titleLines.length * 76 + 46;
-    if (noteLines.length) h += 24 + noteLines.length * 44;
-    groups.forEach((g) => (h += 70 + Math.ceil(g.list.length / 2) * 64));
-    h += 90;
+    function swatch(x, y, hex) {
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 20, 20, 0, Math.PI * 2);
+      ctx.fillStyle = hex;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffffff55";
+      ctx.stroke();
+    }
+    function fit(text, maxW) {
+      let t = text;
+      while (ctx.measureText(t).width > maxW && t.length > 3) t = t.slice(0, -2) + "…";
+      return t;
+    }
+    function rule(y) {
+      ctx.fillStyle = "#3a4a55";
+      ctx.fillRect(P, y, W - P * 2, 2);
+    }
+    function layout(draw) {
+      ctx.textBaseline = "top";
+      let y = photoH + P;
+      ctx.font = F.head;
+      const title = wrapLines(ctx, s.name, W - P * 2, 2);
+      if (draw) {
+        ctx.fillStyle = "#f4f1e8";
+        title.forEach((l, i) => ctx.fillText(l, P, y + i * 76));
+      }
+      y += title.length * 76;
+      if (draw) {
+        ctx.font = F.small;
+        ctx.fillStyle = "#e27a4d";
+        const meta = [`${items.length} paint${items.length === 1 ? "" : "s"}`];
+        if (areas.length) meta.push(`${areas.length} area${areas.length === 1 ? "" : "s"}`);
+        if (s.photos.length > 1) meta.push(`${s.photos.length} photos`);
+        ctx.fillText(meta.join("  ·  ").toUpperCase(), P, y + 4);
+      }
+      y += 46;
+      if (s.notes) {
+        ctx.font = F.body;
+        const lines = wrapLines(ctx, s.notes, W - P * 2, 6);
+        y += 24;
+        if (draw) {
+          ctx.fillStyle = "#d9d4c7";
+          lines.forEach((l, i) => ctx.fillText(l, P, y + i * 44));
+        }
+        y += lines.length * 44;
+      }
+      if (areas.length) {
+        y += 50;
+        if (draw) {
+          ctx.font = F.sect;
+          ctx.fillStyle = "#f4f1e8";
+          ctx.fillText("What went where", P, y);
+        }
+        y += 56;
+        areas.forEach((a) => {
+          y += 22;
+          if (draw) {
+            ctx.font = F.small;
+            ctx.fillStyle = "#e27a4d";
+            ctx.fillText(a.name.toUpperCase(), P, y);
+            rule(y + 32);
+          }
+          y += 46;
+          a.steps.forEach((st) => {
+            const it = lookup(st.ref);
+            if (!it) return;
+            const nameX = P + 56;
+            if (draw) {
+              swatch(P, y, it.hex);
+              ctx.font = F.small;
+              const roleW = ctx.measureText(st.role.toUpperCase()).width;
+              ctx.fillStyle = "#9fb3bf";
+              ctx.fillText(st.role.toUpperCase(), W - P - roleW, y + 9);
+              ctx.font = F.paint;
+              ctx.fillStyle = "#f4f1e8";
+              const label = it.brand === "Citadel" ? it.name : `${it.name} (${it.brand})`;
+              ctx.fillText(fit(label, W - P - nameX - roleW - 24), nameX, y + 3);
+            }
+            y += 52;
+            if (st.note) {
+              ctx.font = F.note;
+              const nl = wrapLines(ctx, st.note, W - P - nameX, 2);
+              if (draw) {
+                ctx.fillStyle = "#b9b4a8";
+                nl.forEach((l, i) => ctx.fillText(l, nameX, y - 6 + i * 34));
+              }
+              y += nl.length * 34 + 4;
+            }
+            y += 6;
+          });
+        });
+      }
+      if (groups.length) {
+        if (areas.length) {
+          y += 50;
+          if (draw) {
+            ctx.font = F.sect;
+            ctx.fillStyle = "#f4f1e8";
+            ctx.fillText("All paints", P, y);
+          }
+          y += 56;
+        }
+        groups.forEach((g) => {
+          y += 30;
+          if (draw) {
+            ctx.font = F.small;
+            ctx.fillStyle = "#9fb3bf";
+            ctx.fillText(g.type.toUpperCase(), P, y);
+            rule(y + 32);
+          }
+          y += 40;
+          if (draw)
+            g.list.forEach((it, k) => {
+              const x = P + (k % 2) * (colW + 40),
+                yy = y + Math.floor(k / 2) * 64 + 10;
+              swatch(x, yy, it.hex);
+              ctx.font = F.paint;
+              ctx.fillStyle = "#f4f1e8";
+              const name = fit(it.name, colW - 60);
+              ctx.fillText(name, x + 56, yy + 3);
+              if (it.brand !== "Citadel") {
+                const nw = ctx.measureText(name).width;
+                ctx.font = F.small;
+                ctx.fillStyle = "#9fb3bf";
+                if (nw + 70 + ctx.measureText(it.brand).width < colW) ctx.fillText(it.brand, x + 70 + nw, yy + 9);
+              }
+            });
+          y += Math.ceil(g.list.length / 2) * 64;
+        });
+      }
+      return y + 90;
+    }
     c.width = W;
-    c.height = h;
+    c.height = 10;
+    const h = layout(false);
+    c.height = h; // resizing clears the canvas and its settings
     ctx.fillStyle = "#1f2b33";
     ctx.fillRect(0, 0, W, h);
     if (photo) {
-      // centre-crop to the frame
       const r = Math.max(W / photo.naturalWidth, photoH / photo.naturalHeight);
       const sw = W / r,
         sh = photoH / r;
       ctx.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, 0, 0, W, photoH);
     }
-    let y = photoH + P;
-    ctx.textBaseline = "top";
-    ctx.fillStyle = "#f4f1e8";
-    ctx.font = head;
-    titleLines.forEach((l) => {
-      ctx.fillText(l, P, y);
-      y += 76;
-    });
-    ctx.font = small;
-    ctx.fillStyle = "#e27a4d";
-    const meta = [`${items.length} paint${items.length === 1 ? "" : "s"}`];
-    if (s.photos.length > 1) meta.push(`${s.photos.length} photos`);
-    ctx.fillText(meta.join("  ·  ").toUpperCase(), P, y + 4);
-    y += 46;
-    if (noteLines.length) {
-      y += 24;
-      ctx.font = body;
-      ctx.fillStyle = "#d9d4c7";
-      noteLines.forEach((l) => {
-        ctx.fillText(l, P, y);
-        y += 44;
-      });
-    }
-    groups.forEach((g) => {
-      y += 30;
-      ctx.font = small;
-      ctx.fillStyle = "#9fb3bf";
-      ctx.fillText(g.type.toUpperCase(), P, y);
-      ctx.fillStyle = "#3a4a55";
-      ctx.fillRect(P, y + 32, W - P * 2, 2);
-      y += 40;
-      g.list.forEach((it, k) => {
-        const x = P + (k % 2) * (colW + 40),
-          yy = y + Math.floor(k / 2) * 64 + 10;
-        ctx.beginPath();
-        ctx.arc(x + 20, yy + 20, 20, 0, Math.PI * 2);
-        ctx.fillStyle = it.hex;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#ffffff55";
-        ctx.stroke();
-        ctx.fillStyle = "#f4f1e8";
-        ctx.font = paint;
-        let name = it.name;
-        const maxN = colW - 60 - (it.brand === "Citadel" ? 0 : 10);
-        while (ctx.measureText(name).width > maxN && name.length > 3) name = name.slice(0, -2) + "…";
-        ctx.fillText(name, x + 56, yy + 3);
-        if (it.brand !== "Citadel") {
-          const nw = ctx.measureText(name).width;
-          ctx.font = small;
-          ctx.fillStyle = "#9fb3bf";
-          const b = it.brand;
-          if (nw + 56 + 14 + ctx.measureText(b).width < colW) ctx.fillText(b, x + 56 + nw + 14, yy + 9);
-        }
-      });
-      y += Math.ceil(g.list.length / 2) * 64;
-    });
-    ctx.font = small;
+    layout(true);
+    ctx.font = F.small;
     ctx.fillStyle = "#7d8d97";
+    ctx.textBaseline = "top";
     ctx.fillText("Made with Paint Forge", P, h - 60);
     return canvasBlob(c, 0.9);
   }
@@ -566,6 +656,157 @@
       r.readAsDataURL(blob);
     });
   const fromDataUrl = (u) => fetch(u).then((r) => r.blob());
+
+  // ---------- What went where ----------
+  // Each scheme can be split into areas of the model (Greatcoat, Armour, Base…), each listing its
+  // paints in the order they were used, with a role (Base, Shade, Highlight…) and an optional note.
+  const ROLES = ["Base", "Layer", "Shade", "Wash", "Highlight", "Edge", "Drybrush", "Glaze", "Contrast", "Technical", "Varnish"];
+  const roleFor = (it) =>
+    ({ Shade: "Shade", Dry: "Drybrush", Contrast: "Contrast", Layer: "Layer", Base: "Base", Metallic: "Base" })[
+      it && it.p ? it.p.type : ""
+    ] || "Base";
+  const wgwOpen = new Set();
+  function areasHtml(s) {
+    if (!s.areas.length)
+      return s.paints.length
+        ? `<button type="button" class="addAreas editAreas" data-id="${s.id}">+ What went where</button>`
+        : "";
+    const body = s.areas
+      .map(
+        (a) =>
+          `<div class="wgwArea"><h5>${esc(a.name)}</h5>${
+            a.steps.length
+              ? `<ol>${a.steps
+                  .map((st) => {
+                    const it = lookup(st.ref);
+                    return `<li><span class="wgwSw" style="background:${it ? it.bg || it.hex : "#888"}"></span><span class="wgwText"><span class="wgwName">${it ? esc(it.name) : "Removed paint"}${it && it.brand !== "Citadel" ? ` <small>${esc(it.brand)}</small>` : ""}</span><span class="wgwRole">${esc(st.role)}</span>${st.note ? `<span class="wgwNote">${esc(st.note)}</span>` : ""}</span></li>`;
+                  })
+                  .join("")}</ol>`
+              : '<p class="muted wgwEmpty">No paints yet.</p>'
+          }</div>`,
+      )
+      .join("");
+    return `<details class="wgw" data-id="${s.id}"${wgwOpen.has(s.id) ? " open" : ""}><summary>What went where <span>${s.areas.length} area${s.areas.length === 1 ? "" : "s"}</span></summary>${body}<button type="button" class="secondary editAreas wgwEdit" data-id="${s.id}">Edit what went where</button></details>`;
+  }
+  let areaScheme = null,
+    pickArea = null;
+  function openAreas(id) {
+    areaScheme = state.schemes.find((x) => x.id === id);
+    if (!areaScheme) return;
+    pickArea = null;
+    $("#areaTitle").textContent = `What went where · ${areaScheme.name}`;
+    renderAreaEditor();
+    openModal("areaModal");
+    if (!areaScheme.areas.length) setTimeout(() => $("#areaNewName").focus(), 250);
+  }
+  function renderAreaEditor() {
+    const s = areaScheme;
+    const items = s.paints.map(lookup).filter(Boolean);
+    $("#areaList").innerHTML = s.areas
+      .map((a, ai) => {
+        const steps = a.steps
+          .map((st, si) => {
+            const it = lookup(st.ref);
+            return `<li class="stepEd"><span class="wgwSw" style="background:${it ? it.bg || it.hex : "#888"}"></span><div class="stepMain"><b>${it ? esc(it.name) : "Removed paint"}</b><div class="stepRow"><select class="stepRole" data-a="${ai}" data-s="${si}" aria-label="Role">${ROLES.map((r) => `<option${r === st.role ? " selected" : ""}>${r}</option>`).join("")}</select><input class="stepNote" data-a="${ai}" data-s="${si}" maxlength="120" placeholder="Note (optional)" value="${esc(st.note || "")}" /></div></div><div class="stepBtns"><button type="button" class="mv" data-act="stepUp" data-a="${ai}" data-s="${si}" aria-label="Move up"${si ? "" : " disabled"}>↑</button><button type="button" class="mv" data-act="stepDown" data-a="${ai}" data-s="${si}" aria-label="Move down"${si < a.steps.length - 1 ? "" : " disabled"}>↓</button><button type="button" class="mv del" data-act="stepDel" data-a="${ai}" data-s="${si}" aria-label="Remove">×</button></div></li>`;
+          })
+          .join("");
+        const picking = pickArea === ai;
+        const chooser = picking
+          ? items.length
+            ? `<div class="stepPick">${groupScheme(items)
+                .map(
+                  (g) =>
+                    `<h6>${g.type}</h6><div class="stepPickList">${g.list.map((it) => `<button type="button" class="stepPickBtn" data-act="addStep" data-a="${ai}" data-ref="${it.ref}"><span class="wgwSw" style="background:${it.bg || it.hex}"></span>${esc(it.name)}</button>`).join("")}</div>`,
+                )
+                .join("")}</div>`
+            : '<p class="muted">This scheme has no paints yet. Add some with "Edit paints" first.</p>'
+          : "";
+        return `<section class="areaEd"><div class="areaEdHead"><input class="areaName" data-a="${ai}" maxlength="40" value="${esc(a.name)}" aria-label="Area name" /><button type="button" class="mv" data-act="areaUp" data-a="${ai}" aria-label="Move area up"${ai ? "" : " disabled"}>↑</button><button type="button" class="mv" data-act="areaDown" data-a="${ai}" aria-label="Move area down"${ai < s.areas.length - 1 ? "" : " disabled"}>↓</button><button type="button" class="mv del" data-act="areaDel" data-a="${ai}" aria-label="Delete area">×</button></div>${steps ? `<ol class="stepList">${steps}</ol>` : ""}<button type="button" class="addStep" data-act="pick" data-a="${ai}">${picking ? "Close paint list" : "+ Add paint"}</button>${chooser}</section>`;
+      })
+      .join("");
+  }
+  const swap = (arr, i, j) => ([arr[i], arr[j]] = [arr[j], arr[i]]);
+  $("#areaList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || !areaScheme) return;
+    const areas = areaScheme.areas,
+      ai = +b.dataset.a,
+      si = +b.dataset.s,
+      a = areas[ai];
+    switch (b.dataset.act) {
+      case "pick":
+        pickArea = pickArea === ai ? null : ai;
+        renderAreaEditor();
+        return;
+      case "addStep": {
+        const ref = parseRef(b.dataset.ref);
+        a.steps.push({ ref, role: roleFor(lookup(ref)), note: "" });
+        break;
+      }
+      case "stepUp":
+        swap(a.steps, si, si - 1);
+        break;
+      case "stepDown":
+        swap(a.steps, si, si + 1);
+        break;
+      case "stepDel":
+        a.steps.splice(si, 1);
+        break;
+      case "areaUp":
+        swap(areas, ai, ai - 1);
+        pickArea = null;
+        break;
+      case "areaDown":
+        swap(areas, ai, ai + 1);
+        pickArea = null;
+        break;
+      case "areaDel": {
+        const s = areaScheme;
+        const [gone] = areas.splice(ai, 1);
+        pickArea = null;
+        toast(`Deleted ${gone.name}`, {
+          label: "Undo",
+          fn: () => {
+            s.areas.splice(ai, 0, gone);
+            save();
+            if (areaScheme === s) renderAreaEditor();
+          },
+        });
+        break;
+      }
+    }
+    save();
+    renderAreaEditor();
+  });
+  $("#areaList").addEventListener("change", (e) => {
+    const t = e.target;
+    if (!areaScheme || t.dataset.a === undefined) return;
+    const a = areaScheme.areas[+t.dataset.a];
+    if (t.classList.contains("areaName")) a.name = t.value.trim() || a.name;
+    else if (t.classList.contains("stepRole")) a.steps[+t.dataset.s].role = t.value;
+    else if (t.classList.contains("stepNote")) a.steps[+t.dataset.s].note = t.value.trim();
+    save();
+  });
+  $("#areaNew").onsubmit = (e) => {
+    e.preventDefault();
+    const n = $("#areaNewName").value.trim();
+    if (!n || !areaScheme) return;
+    areaScheme.areas.push({ id: uid(), name: n, steps: [] });
+    $("#areaNewName").value = "";
+    pickArea = areaScheme.areas.length - 1; // open its paint list straight away
+    save();
+    renderAreaEditor();
+    const last = $$(".areaEd").pop();
+    if (last) last.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  $(".areaDone").onclick = () => {
+    // pick up a note or name still being typed
+    const f = document.activeElement;
+    if (f && f.closest && f.closest("#areaList")) f.dispatchEvent(new Event("change", { bubbles: true }));
+    if (areaScheme && areaScheme.areas.length) wgwOpen.add(areaScheme.id);
+    closeModal("areaModal");
+    save();
+  };
 
   // ---------- Tiles ----------
   function txtTone(p) {
@@ -1022,7 +1263,7 @@
           .map((s) => {
             const items = s.paints.map(lookup).filter(Boolean);
             const need = items.filter((it) => !isOwned(it.ref) && !onWish(it.ref)).length;
-            return `<article class="scheme" data-id="${s.id}">${photosHtml(s)}<div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3></button><div class="schemeActs"><button type="button" class="secondary editDetails" data-id="${s.id}">Edit</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div></div>${s.notes ? `<button type="button" class="schemeNoteBox editDetails" data-id="${s.id}" aria-label="Edit notes">${esc(s.notes)}</button>` : `<button type="button" class="addNotes editDetails" data-id="${s.id}">+ Add notes</button>`}<div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button><button type="button" class="secondary shareScheme" data-id="${s.id}">Share</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
+            return `<article class="scheme" data-id="${s.id}">${photosHtml(s)}<div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3></button><div class="schemeActs"><button type="button" class="secondary editDetails" data-id="${s.id}">Edit</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div></div>${s.notes ? `<button type="button" class="schemeNoteBox editDetails" data-id="${s.id}" aria-label="Edit notes">${esc(s.notes)}</button>` : `<button type="button" class="addNotes editDetails" data-id="${s.id}">+ Add notes</button>`}${areasHtml(s)}<div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button><button type="button" class="secondary shareScheme" data-id="${s.id}">Share</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
               items.length
                 ? groupScheme(items)
                     .map(
@@ -1041,6 +1282,10 @@
     $$(".addPhotos,.addPhotoTile").forEach((b) => (b.onclick = () => pickPhotos(b.dataset.id)));
     $$(".photoHero,.photoThumb").forEach((b) => (b.onclick = () => openPhoto(b.dataset.id, +b.dataset.i)));
     $$(".shareScheme").forEach((b) => (b.onclick = () => openShare(b.dataset.id)));
+    $$(".editAreas").forEach((b) => (b.onclick = () => openAreas(b.dataset.id)));
+    $$(".wgw").forEach((d) =>
+      d.addEventListener("toggle", () => (d.open ? wgwOpen.add(d.dataset.id) : wgwOpen.delete(d.dataset.id))),
+    );
     hydratePhotos(el);
     $$(".schemeWish").forEach(
       (b) =>
@@ -1089,7 +1334,7 @@
     );
   }
   function newScheme(name, notes) {
-    const s = { id: uid(), name, notes: notes || "", paints: [], photos: [] };
+    const s = { id: uid(), name, notes: notes || "", paints: [], photos: [], areas: [] };
     state.schemes.push(s);
     return s;
   }
@@ -1451,10 +1696,26 @@
     $("#schemeNotes").value = s ? s.notes || "" : "";
     $("#schemeFormTitle").textContent = s ? "Edit scheme" : "New paint scheme";
     $("#schemeSubmit").textContent = s ? "Save changes" : "Create scheme";
+    const sel = $("#schemeCopy");
+    sel.innerHTML =
+      '<option value="">Blank scheme</option>' +
+      state.schemes.map((x) => `<option value="${x.id}">Copy of ${esc(x.name)}</option>`).join("");
+    $("#schemeCopyWrap").hidden = !!s || !state.schemes.length;
+    $("#schemeCopyHint").hidden = true;
     openModal("schemeModal");
     if (s && !s.notes) setTimeout(() => $("#schemeNotes").focus(), 250);
   }
   $("#newScheme").onclick = () => openSchemeForm(null);
+  let autoFill = { name: "", notes: "" };
+  $("#schemeCopy").onchange = () => {
+    const src = state.schemes.find((x) => x.id === $("#schemeCopy").value);
+    $("#schemeCopyHint").hidden = !src;
+    const nm = $("#schemeName"),
+      nt = $("#schemeNotes");
+    // Fill the name and notes from the source, without overwriting anything typed by hand.
+    if (!nm.value.trim() || nm.value === autoFill.name) nm.value = autoFill.name = src ? `${src.name} (copy)` : "";
+    if (!nt.value.trim() || nt.value === autoFill.notes) nt.value = autoFill.notes = src ? src.notes || "" : "";
+  };
   $("#schemeForm").onsubmit = (e) => {
     e.preventDefault();
     let n = $("#schemeName").value.trim();
@@ -1471,11 +1732,20 @@
       return;
     }
     const s = newScheme(n, $("#schemeNotes").value.trim());
+    const src = state.schemes.find((x) => x.id === $("#schemeCopy").value);
+    if (src) {
+      s.paints = src.paints.slice();
+      s.areas = src.areas.map((a) => ({ id: uid(), name: a.name, steps: a.steps.map((st) => ({ ...st })) }));
+      // keep the copy right after its source
+      state.schemes.splice(state.schemes.indexOf(s), 1);
+      state.schemes.splice(state.schemes.indexOf(src) + 1, 0, s);
+    }
     e.target.reset();
+    autoFill = { name: "", notes: "" };
     closeModal("schemeModal");
     save();
     editSchemePaints(s.id);
-    toast(`Pick paints for ${s.name}, then tap Save`);
+    toast(src ? `Copied ${src.name}. Adjust the paints, then tap Save` : `Pick paints for ${s.name}, then tap Save`);
   };
   $("#theme").onclick = () => {
     state.dark = !state.dark;

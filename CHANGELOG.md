@@ -8,6 +8,14 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.20
+- Copy a scheme: the New scheme form has a "Start from" choice. Pick "Copy of …" to start with that
+  scheme's paints, notes and what went where (not its photos), then adjust the paint list.
+- What went where: split a scheme by part of the model (Greatcoat, Armour, Base…) and list each
+  area's paints in the order you used them, with a role (Base, Shade, Highlight…) and an optional
+  note. It shows as a fold-out section on the scheme, and it's included on the shared scheme card
+  and in the copied paint list.
+
 ## v1.19
 - Scheme photos: add photos of your finished models to any scheme. The first photo is the cover and
   shows at the top of the scheme; the rest sit in a strip under it. Tap any photo for a full-screen

@@ -2277,3 +2277,254 @@ form input {
   white-space: normal;
   font-size: 14px;
 }
+
+/* ---------- v1.20: copy schemes, what went where ---------- */
+.copyHint {
+  margin: -4px 0 12px;
+  font-size: 13px;
+}
+#schemeCopyWrap[hidden] {
+  display: none;
+}
+.addAreas {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.wgw {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.wgw summary {
+  padding: 11px 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: inside;
+}
+.wgw summary span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.wgwArea {
+  padding: 0 12px 10px;
+}
+.wgwArea h5 {
+  margin: 4px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wgwArea ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wgwArea li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 5px 0;
+}
+.wgwSw {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+  background-size: cover;
+}
+.wgwText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  font-size: 14.5px;
+}
+.wgwName small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wgwRole {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.wgwNote {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+.wgwEmpty {
+  margin: 0;
+  font-size: 13px;
+}
+.wgwEdit {
+  margin: 4px 12px 12px;
+}
+
+/* Editor */
+.areaHint {
+  margin-top: 0;
+  font-size: 13.5px;
+}
+.areaEd {
+  margin-bottom: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.areaEdHead {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.areaEdHead .areaName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.mv {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.mv:disabled {
+  opacity: 0.35;
+}
+.mv.del {
+  color: #b33;
+  font-size: 20px;
+}
+.stepList {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stepEd {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.stepEd .wgwSw {
+  margin-top: 4px;
+}
+.stepMain {
+  flex: 1;
+  min-width: 0;
+}
+.stepMain b {
+  display: block;
+  font-size: 14.5px;
+  margin-bottom: 5px;
+}
+.stepRow {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.stepRow .stepRole {
+  flex: 0 0 auto;
+  width: auto;
+}
+.stepRow .stepNote {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.stepBtns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stepBtns .mv {
+  width: 32px;
+  height: 30px;
+}
+.addStep {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px;
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stepPick h6 {
+  margin: 10px 0 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.stepPickList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stepPickBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.stepPickBtn .wgwSw {
+  width: 20px;
+  height: 20px;
+}
+.areaEd input,
+.areaEd select {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background-color: var(--card);
+  color: var(--ink);
+  padding: 7px 10px;
+  height: 38px;
+}
+.areaEd select {
+  padding-right: 30px;
+}
+#areaModal .sheetFoot {
+  justify-content: flex-end;
+}

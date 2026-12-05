@@ -139,6 +139,12 @@
             <button type="button" class="close" id="closeScheme" aria-label="Close">×</button>
           </div>
           <div class="sheetBody">
+          <label id="schemeCopyWrap"
+            >Start from<select id="schemeCopy"><option value="">Blank scheme</option></select></label
+          ><p id="schemeCopyHint" class="muted copyHint" hidden>
+            Copies the paints, notes and what went where (not the photos). You'll go straight to the paint
+            list to adjust it.
+          </p>
           <label
             >Name<input
               id="schemeName"
@@ -155,6 +161,33 @@
           ><button id="schemeSubmit" class="primary" type="submit">Create scheme</button>
           </div>
         </form>
+      </div>
+      <div id="areaModal" class="modal" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="areaTitle">
+          <div class="sheetBar">
+            <h2 id="areaTitle">What went where</h2>
+            <button type="button" class="close" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody">
+            <p class="muted areaHint">
+              Split the scheme by part of the model, then add its paints in the order you used them.
+            </p>
+            <div id="areaList"></div>
+            <form id="areaNew" class="pickNew">
+              <input id="areaNewName" maxlength="40" list="areaNames" placeholder="New area, e.g. Greatcoat" aria-label="New area name" />
+              <button class="primary" type="submit">Add area</button>
+            </form>
+            <datalist id="areaNames">
+              <option value="Armour"></option><option value="Greatcoat"></option><option value="Fatigues"></option>
+              <option value="Skin"></option><option value="Leather"></option><option value="Webbing & pouches"></option>
+              <option value="Metals"></option><option value="Gold trim"></option><option value="Weapons"></option>
+              <option value="Gas mask"></option><option value="Lenses"></option><option value="Helmet"></option>
+              <option value="Boots & gloves"></option><option value="Wood"></option><option value="Horse"></option>
+              <option value="Base"></option><option value="Base rim"></option><option value="Varnish"></option>
+            </datalist>
+          </div>
+          <div class="sheetFoot"><button type="button" class="primary areaDone">Done</button></div>
+        </div>
       </div>
       <div id="filterModal" class="modal" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="filterTitle">
