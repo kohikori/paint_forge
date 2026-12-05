@@ -8,6 +8,10 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.18
+- New app icon: the colour wheel now fills a stylised flame with three cream embers, replacing the
+  anvil and paint drop.
+
 ## v1.17
 - Phone filter row: Type, Colour, Owned and By hue are now four equal-width pills spanning the
   full width of the search box. Select sits directly under By hue at the same size, with the paint
