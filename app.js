@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "1.18"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "1.19"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -11,6 +11,7 @@
     if (!Array.isArray(x.wish)) x.wish = [];
     x.schemes.forEach((s) => {
       if (!Array.isArray(s.paints)) s.paints = [];
+      if (!Array.isArray(s.photos)) s.photos = [];
     });
     return x;
   }
@@ -166,6 +167,405 @@
     if (stack.length) closeModal(stack[stack.length - 1]);
     else if (selecting) stopSelecting();
   });
+
+  // ---------- Scheme photos ----------
+  // Photos live in IndexedDB on this device (localStorage is far too small for them).
+  // Each scheme keeps an ordered list of photo ids; the first one is the cover.
+  const PhotoDB = (() => {
+    let dbp;
+    const open = () =>
+      (dbp =
+        dbp ||
+        new Promise((res, rej) => {
+          const r = indexedDB.open("paintForgePhotos", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("photos", { keyPath: "id" });
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        }));
+    const run = (mode, fn) =>
+      open().then(
+        (db) =>
+          new Promise((res, rej) => {
+            const t = db.transaction("photos", mode);
+            const req = fn(t.objectStore("photos"));
+            t.oncomplete = () => res(req && req.result);
+            t.onerror = () => rej(t.error);
+          }),
+      );
+    return {
+      put: (rec) => run("readwrite", (st) => st.put(rec)),
+      get: (id) => run("readonly", (st) => st.get(id)),
+      del: (id) => run("readwrite", (st) => st.delete(id)),
+      keys: () => run("readonly", (st) => st.getAllKeys()),
+      clear: () => run("readwrite", (st) => st.clear()),
+    };
+  })();
+  const photoUrls = new Map(); // "id:thumb" / "id:full" -> object URL
+  async function photoUrl(id, kind) {
+    const k = id + ":" + kind;
+    if (photoUrls.has(k)) return photoUrls.get(k);
+    const rec = await PhotoDB.get(id);
+    if (!rec) return "";
+    const u = URL.createObjectURL(kind === "thumb" ? rec.thumb : rec.full);
+    photoUrls.set(k, u);
+    return u;
+  }
+  function hydratePhotos(scope) {
+    scope.querySelectorAll("img[data-photo]").forEach(async (img) => {
+      const u = await photoUrl(img.dataset.photo, img.dataset.kind || "thumb");
+      if (u && img.isConnected) img.src = u;
+    });
+  }
+  function loadImage(src) {
+    return new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = src;
+    });
+  }
+  function canvasBlob(c, q) {
+    return new Promise((res) => c.toBlob(res, "image/jpeg", q));
+  }
+  // Browsers apply the photo's EXIF rotation when drawing an <img>, so phone photos stay upright.
+  async function shrink(img, max, q) {
+    const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * r);
+    c.height = Math.round(img.naturalHeight * r);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return canvasBlob(c, q);
+  }
+  let photoTarget = null;
+  function pickPhotos(schemeId) {
+    photoTarget = schemeId;
+    $("#photoInput").click();
+  }
+  $("#photoInput").onchange = async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    const s = state.schemes.find((x) => x.id === photoTarget);
+    if (!s || !files.length) return;
+    toast(`Adding ${files.length} photo${files.length > 1 ? "s" : ""}…`);
+    let added = 0;
+    for (const f of files) {
+      const src = URL.createObjectURL(f);
+      try {
+        const img = await loadImage(src);
+        const rec = { id: uid(), full: await shrink(img, 2048, 0.86), thumb: await shrink(img, 480, 0.8) };
+        await PhotoDB.put(rec);
+        s.photos.push(rec.id);
+        added++;
+      } catch (err) {
+        console.warn("photo failed", err);
+      } finally {
+        URL.revokeObjectURL(src);
+      }
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    save();
+    toast(added ? `Added ${added} photo${added > 1 ? "s" : ""} to ${s.name}` : "Couldn't read that photo");
+  };
+  // Delete stored photos that no scheme uses any more (after a scheme or photo was deleted).
+  async function cleanPhotos() {
+    try {
+      const used = new Set(state.schemes.flatMap((s) => s.photos));
+      for (const k of await PhotoDB.keys()) if (!used.has(k)) await PhotoDB.del(k);
+    } catch (e) {}
+  }
+  function photosHtml(s) {
+    if (!s.photos.length)
+      return `<button type="button" class="addPhotos" data-id="${s.id}">+ Add photos of the finished models</button>`;
+    const thumbs = s.photos
+      .slice(1)
+      .map(
+        (id, i) =>
+          `<button type="button" class="photoThumb" data-id="${s.id}" data-i="${i + 1}" aria-label="Photo ${i + 2}"><img data-photo="${id}" data-kind="thumb" alt="" /></button>`,
+      )
+      .join("");
+    return `<div class="schemePhotos"><button type="button" class="photoHero" data-id="${s.id}" data-i="0" aria-label="Open photos of ${esc(s.name)}"><img data-photo="${s.photos[0]}" data-kind="full" alt="${esc(s.name)}, photo 1 of ${s.photos.length}" />${s.photos.length > 1 ? `<span class="photoCount">1 / ${s.photos.length}</span>` : ""}</button><div class="photoStrip">${thumbs}<button type="button" class="addPhotoTile" data-id="${s.id}" aria-label="Add photos">+</button></div></div>`;
+  }
+
+  // Photo viewer
+  let lb = { s: null, i: 0 };
+  async function showPhoto() {
+    const { s, i } = lb;
+    $("#lbCount").textContent = `${s.name} · ${i + 1} of ${s.photos.length}`;
+    $("#lbPrev").hidden = $("#lbNext").hidden = s.photos.length < 2;
+    $("#lbCover").disabled = i === 0;
+    $("#lbImg").src = await photoUrl(s.photos[i], "full");
+  }
+  function openPhoto(schemeId, i) {
+    const s = state.schemes.find((x) => x.id === schemeId);
+    if (!s || !s.photos.length) return;
+    lb = { s, i: Math.max(0, Math.min(i, s.photos.length - 1)) };
+    $("#lbImg").removeAttribute("src");
+    openModal("photoModal");
+    showPhoto();
+  }
+  const step = (d) => {
+    const n = lb.s.photos.length;
+    lb.i = (lb.i + d + n) % n;
+    showPhoto();
+  };
+  $("#lbPrev").onclick = () => step(-1);
+  $("#lbNext").onclick = () => step(1);
+  document.addEventListener("keydown", (e) => {
+    if (!$("#photoModal").classList.contains("open") || lb.s.photos.length < 2) return;
+    if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "ArrowRight") step(1);
+  });
+  let touchX = null;
+  $(".lbStage").addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
+  $(".lbStage").addEventListener("touchend", (e) => {
+    if (touchX === null || lb.s.photos.length < 2) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+  });
+  $("#lbCover").onclick = () => {
+    const { s, i } = lb;
+    const [id] = s.photos.splice(i, 1);
+    s.photos.unshift(id);
+    lb.i = 0;
+    save();
+    showPhoto();
+    toast("Set as cover photo");
+  };
+  $("#lbDelete").onclick = () => {
+    const { s, i } = lb;
+    const id = s.photos[i];
+    s.photos.splice(i, 1);
+    save();
+    if (!s.photos.length) closeModal("photoModal");
+    else {
+      lb.i = Math.min(i, s.photos.length - 1);
+      showPhoto();
+    }
+    toast("Photo deleted", {
+      label: "Undo",
+      fn: () => {
+        if (!s.photos.includes(id)) s.photos.splice(i, 0, id);
+        save();
+      },
+    });
+  };
+  $("#lbShare").onclick = async () => {
+    const rec = await PhotoDB.get(lb.s.photos[lb.i]);
+    if (rec) shareFiles([new File([rec.full], `${slug(lb.s.name)}-${lb.i + 1}.jpg`, { type: "image/jpeg" })], lb.s.name);
+  };
+
+  // ---------- Sharing ----------
+  const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scheme";
+  function recipeText(s) {
+    const items = s.paints.map(lookup).filter(Boolean);
+    let t = `${s.name}: paint scheme\n`;
+    if (s.notes) t += `\n${s.notes}\n`;
+    if (items.length) {
+      t += "\n";
+      groupScheme(items).forEach((g) => {
+        t += `${g.type}: ${g.list.map((it) => (it.brand === "Citadel" ? it.name : `${it.name} (${it.brand})`)).join(", ")}\n`;
+      });
+    }
+    return t.trim();
+  }
+  async function shareFiles(files, title, text) {
+    const data = { files, title };
+    if (text) data.text = text;
+    try {
+      if (navigator.canShare && navigator.canShare(data)) return await navigator.share(data);
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+    // No share sheet (most desktop browsers): download instead.
+    files.forEach((f, i) =>
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(f);
+        a.download = f.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }, i * 300),
+    );
+    if (text) copyText(text, "Downloaded. Paint list copied too.");
+    else toast(files.length > 1 ? "Photos downloaded" : "Downloaded");
+  }
+  async function copyText(t, msg) {
+    try {
+      await navigator.clipboard.writeText(t);
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = t;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    toast(msg || "Paint list copied");
+  }
+  function wrapLines(ctx, text, maxW, maxLines) {
+    const out = [];
+    for (const para of text.split(/\n+/)) {
+      let line = "";
+      for (const w of para.split(/\s+/)) {
+        const tryL = line ? line + " " + w : w;
+        if (ctx.measureText(tryL).width > maxW && line) {
+          out.push(line);
+          line = w;
+        } else line = tryL;
+      }
+      if (line) out.push(line);
+    }
+    if (out.length > maxLines) {
+      out.length = maxLines;
+      out[maxLines - 1] = out[maxLines - 1].replace(/\s*\S*$/, "") + "…";
+    }
+    return out;
+  }
+  // One shareable image: cover photo on top, then the scheme name, notes and every paint with its swatch.
+  async function makeCard(s) {
+    const W = 1080,
+      P = 72,
+      colW = (W - P * 2 - 40) / 2;
+    const items = s.paints.map(lookup).filter(Boolean);
+    const groups = items.length ? groupScheme(items) : [];
+    try {
+      await document.fonts.load('64px "PFCinzel"');
+    } catch (e) {}
+    let photo = null;
+    if (s.photos.length) {
+      try {
+        photo = await loadImage(await photoUrl(s.photos[0], "full"));
+      } catch (e) {}
+    }
+    const c = document.createElement("canvas"),
+      ctx = c.getContext("2d");
+    const head = '600 64px "PFCinzel", Georgia, serif',
+      body = '400 32px -apple-system, "Segoe UI", Roboto, sans-serif',
+      small = '600 24px -apple-system, "Segoe UI", Roboto, sans-serif',
+      paint = '500 30px -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.font = head;
+    const titleLines = wrapLines(ctx, s.name, W - P * 2, 2);
+    ctx.font = body;
+    const noteLines = s.notes ? wrapLines(ctx, s.notes, W - P * 2, 6) : [];
+    const photoH = photo ? Math.round(Math.min(1.25, photo.naturalHeight / photo.naturalWidth) * W) : 0;
+    let h = photoH + P + titleLines.length * 76 + 46;
+    if (noteLines.length) h += 24 + noteLines.length * 44;
+    groups.forEach((g) => (h += 70 + Math.ceil(g.list.length / 2) * 64));
+    h += 90;
+    c.width = W;
+    c.height = h;
+    ctx.fillStyle = "#1f2b33";
+    ctx.fillRect(0, 0, W, h);
+    if (photo) {
+      // centre-crop to the frame
+      const r = Math.max(W / photo.naturalWidth, photoH / photo.naturalHeight);
+      const sw = W / r,
+        sh = photoH / r;
+      ctx.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, 0, 0, W, photoH);
+    }
+    let y = photoH + P;
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#f4f1e8";
+    ctx.font = head;
+    titleLines.forEach((l) => {
+      ctx.fillText(l, P, y);
+      y += 76;
+    });
+    ctx.font = small;
+    ctx.fillStyle = "#e27a4d";
+    const meta = [`${items.length} paint${items.length === 1 ? "" : "s"}`];
+    if (s.photos.length > 1) meta.push(`${s.photos.length} photos`);
+    ctx.fillText(meta.join("  ·  ").toUpperCase(), P, y + 4);
+    y += 46;
+    if (noteLines.length) {
+      y += 24;
+      ctx.font = body;
+      ctx.fillStyle = "#d9d4c7";
+      noteLines.forEach((l) => {
+        ctx.fillText(l, P, y);
+        y += 44;
+      });
+    }
+    groups.forEach((g) => {
+      y += 30;
+      ctx.font = small;
+      ctx.fillStyle = "#9fb3bf";
+      ctx.fillText(g.type.toUpperCase(), P, y);
+      ctx.fillStyle = "#3a4a55";
+      ctx.fillRect(P, y + 32, W - P * 2, 2);
+      y += 40;
+      g.list.forEach((it, k) => {
+        const x = P + (k % 2) * (colW + 40),
+          yy = y + Math.floor(k / 2) * 64 + 10;
+        ctx.beginPath();
+        ctx.arc(x + 20, yy + 20, 20, 0, Math.PI * 2);
+        ctx.fillStyle = it.hex;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff55";
+        ctx.stroke();
+        ctx.fillStyle = "#f4f1e8";
+        ctx.font = paint;
+        let name = it.name;
+        const maxN = colW - 60 - (it.brand === "Citadel" ? 0 : 10);
+        while (ctx.measureText(name).width > maxN && name.length > 3) name = name.slice(0, -2) + "…";
+        ctx.fillText(name, x + 56, yy + 3);
+        if (it.brand !== "Citadel") {
+          const nw = ctx.measureText(name).width;
+          ctx.font = small;
+          ctx.fillStyle = "#9fb3bf";
+          const b = it.brand;
+          if (nw + 56 + 14 + ctx.measureText(b).width < colW) ctx.fillText(b, x + 56 + nw + 14, yy + 9);
+        }
+      });
+      y += Math.ceil(g.list.length / 2) * 64;
+    });
+    ctx.font = small;
+    ctx.fillStyle = "#7d8d97";
+    ctx.fillText("Made with Paint Forge", P, h - 60);
+    return canvasBlob(c, 0.9);
+  }
+  // Build the card and gather the photos when the sheet opens, so tapping a share button can open
+  // the share sheet straight away (iPhone only allows it right after a tap).
+  let shareCtx = null;
+  async function openShare(schemeId) {
+    const s = state.schemes.find((x) => x.id === schemeId);
+    if (!s) return;
+    shareCtx = { s, card: null, photos: null };
+    const ctx = shareCtx;
+    $("#shareTitle").textContent = `Share ${s.name}`;
+    $("#sharePhotos").hidden = !s.photos.length;
+    $("#sharePhotosSub").textContent = `All ${s.photos.length} photo${s.photos.length === 1 ? "" : "s"}, with the paint list as text.`;
+    $("#shareCard").disabled = true;
+    const prev = $("#cardPreview");
+    if (prev.src) URL.revokeObjectURL(prev.src);
+    prev.removeAttribute("src");
+    openModal("shareModal");
+    const blob = await makeCard(s);
+    ctx.card = new File([blob], `${slug(s.name)}-scheme.jpg`, { type: "image/jpeg" });
+    if (shareCtx !== ctx) return;
+    prev.src = URL.createObjectURL(blob);
+    $("#shareCard").disabled = false;
+    ctx.photos = [];
+    for (const [i, id] of s.photos.entries()) {
+      const rec = await PhotoDB.get(id);
+      if (rec) ctx.photos.push(new File([rec.full], `${slug(s.name)}-${i + 1}.jpg`, { type: "image/jpeg" }));
+    }
+  }
+  $("#shareCard").onclick = () => shareCtx && shareCtx.card && shareFiles([shareCtx.card], shareCtx.s.name);
+  $("#sharePhotos").onclick = () =>
+    shareCtx && shareCtx.photos && shareFiles(shareCtx.photos, shareCtx.s.name, recipeText(shareCtx.s));
+  $("#shareText").onclick = () => shareCtx && copyText(recipeText(shareCtx.s));
+
+  // Backups store photos as data URLs so a single JSON file can move everything to a new phone.
+  const toDataUrl = (blob) =>
+    new Promise((res) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.readAsDataURL(blob);
+    });
+  const fromDataUrl = (u) => fetch(u).then((r) => r.blob());
 
   // ---------- Tiles ----------
   function txtTone(p) {
@@ -622,7 +1022,7 @@
           .map((s) => {
             const items = s.paints.map(lookup).filter(Boolean);
             const need = items.filter((it) => !isOwned(it.ref) && !onWish(it.ref)).length;
-            return `<article class="scheme" data-id="${s.id}"><div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3></button><div class="schemeActs"><button type="button" class="secondary editDetails" data-id="${s.id}">Edit</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div></div>${s.notes ? `<button type="button" class="schemeNoteBox editDetails" data-id="${s.id}" aria-label="Edit notes">${esc(s.notes)}</button>` : `<button type="button" class="addNotes editDetails" data-id="${s.id}">+ Add notes</button>`}<div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
+            return `<article class="scheme" data-id="${s.id}">${photosHtml(s)}<div class="schemeHead"><button type="button" class="schemeTitle editScheme" data-id="${s.id}"><h3>${esc(s.name)} <span class="cnt">${items.length}</span></h3></button><div class="schemeActs"><button type="button" class="secondary editDetails" data-id="${s.id}">Edit</button><button type="button" class="danger delScheme" data-id="${s.id}">Delete</button></div></div>${s.notes ? `<button type="button" class="schemeNoteBox editDetails" data-id="${s.id}" aria-label="Edit notes">${esc(s.notes)}</button>` : `<button type="button" class="addNotes editDetails" data-id="${s.id}">+ Add notes</button>`}<div class="schemeBtns"><button type="button" class="primary editScheme" data-id="${s.id}">${items.length ? "Edit paints" : "+ Add paints"}</button><button type="button" class="secondary shareScheme" data-id="${s.id}">Share</button>${need ? `<button type="button" class="wishBtn schemeWish" data-id="${s.id}">+ ${need} unowned to To Buy</button>` : ""}</div>${
               items.length
                 ? groupScheme(items)
                     .map(
@@ -638,6 +1038,10 @@
     $$(".chipOpen").forEach((b) => (b.onclick = () => openRef(parseRef(b.dataset.ref))));
     $$(".editScheme").forEach((b) => (b.onclick = () => editSchemePaints(b.dataset.id)));
     $$(".editDetails").forEach((b) => (b.onclick = () => openSchemeForm(b.dataset.id)));
+    $$(".addPhotos,.addPhotoTile").forEach((b) => (b.onclick = () => pickPhotos(b.dataset.id)));
+    $$(".photoHero,.photoThumb").forEach((b) => (b.onclick = () => openPhoto(b.dataset.id, +b.dataset.i)));
+    $$(".shareScheme").forEach((b) => (b.onclick = () => openShare(b.dataset.id)));
+    hydratePhotos(el);
     $$(".schemeWish").forEach(
       (b) =>
         (b.onclick = () => {
@@ -685,7 +1089,7 @@
     );
   }
   function newScheme(name, notes) {
-    const s = { id: uid(), name, notes: notes || "", paints: [] };
+    const s = { id: uid(), name, notes: notes || "", paints: [], photos: [] };
     state.schemes.push(s);
     return s;
   }
@@ -1078,9 +1482,20 @@
     document.body.classList.toggle("dark", state.dark);
     save();
   };
-  $("#export").onclick = () => {
+  $("#export").onclick = async () => {
+    let out = state;
+    const ids = state.schemes.flatMap((x) => x.photos);
+    if ($("#exportPhotos").checked && ids.length) {
+      toast("Preparing backup with photos…");
+      const photos = {};
+      for (const id of ids) {
+        const rec = await PhotoDB.get(id);
+        if (rec) photos[id] = await toDataUrl(rec.full);
+      }
+      out = { ...state, photos };
+    }
     let a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
     a.download = "paint-forge-backup.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -1089,9 +1504,20 @@
     try {
       let x = normalise(JSON.parse(await e.target.files[0].text()));
       if (!x) throw 0;
+      const photos = x.photos || {};
+      delete x.photos;
+      for (const [id, u] of Object.entries(photos)) {
+        const blob = await fromDataUrl(u);
+        const img = await loadImage(u);
+        await PhotoDB.put({ id, full: blob, thumb: await shrink(img, 480, 0.8) });
+      }
+      // Drop references to photos that aren't in this file and aren't on this device.
+      const have = new Set(await PhotoDB.keys());
+      x.schemes.forEach((sc) => (sc.photos = sc.photos.filter((id) => have.has(id))));
       state = x;
       document.body.classList.toggle("dark", !!state.dark);
       save();
+      cleanPhotos();
       toast("Backup imported");
     } catch {
       alert("That file is not a valid Paint Forge backup.");
@@ -1101,9 +1527,11 @@
   $("#reset").onclick = () => {
     if (confirm("Delete inventory, other-brand paints, schemes and your To Buy list from this browser?")) {
       state = blank();
+      PhotoDB.clear().catch(() => {});
       save();
     }
   };
   $("#appVersion").textContent = "v" + APP_VERSION;
   renderAll();
+  cleanPhotos();
 })();

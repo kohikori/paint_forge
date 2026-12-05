@@ -109,6 +109,7 @@
               >Import JSON<input id="import" type="file" accept="application/json" /></label
             ><button id="reset" class="danger">Reset saved data</button>
           </div>
+          <label class="check exportPhotos"><input id="exportPhotos" type="checkbox" checked /> Include scheme photos in the export (larger file)</label>
           <h3>Install on phone</h3>
           <ol>
             <li><b>iPhone:</b> in Safari, Share → Add to Home Screen.</li>
@@ -187,6 +188,46 @@
           </div>
         </div>
       </div>
+      <div id="photoModal" class="modal lightbox" aria-hidden="true">
+        <div class="lbInner" role="dialog" aria-modal="true" aria-label="Scheme photo">
+          <div class="lbTop">
+            <span id="lbCount"></span>
+            <button type="button" class="close lbClose" aria-label="Close">×</button>
+          </div>
+          <div class="lbStage">
+            <button type="button" id="lbPrev" class="lbNav" aria-label="Previous photo">‹</button>
+            <img id="lbImg" alt="" />
+            <button type="button" id="lbNext" class="lbNav" aria-label="Next photo">›</button>
+          </div>
+          <div class="lbActions">
+            <button type="button" id="lbCover" class="secondary">Set as cover</button>
+            <button type="button" id="lbShare" class="secondary">Share</button>
+            <button type="button" id="lbDelete" class="danger">Delete</button>
+          </div>
+        </div>
+      </div>
+      <div id="shareModal" class="modal" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+          <div class="sheetBar">
+            <h2 id="shareTitle">Share scheme</h2>
+            <button type="button" class="close" aria-label="Close">×</button>
+          </div>
+          <div class="sheetBody">
+            <button type="button" class="shareOpt" id="shareCard">
+              <b>Scheme card</b><span>One image with your cover photo, the scheme name, notes and every paint.</span>
+            </button>
+            <button type="button" class="shareOpt" id="sharePhotos">
+              <b>Photos + paint list</b><span id="sharePhotosSub">All photos, with the paint list as text.</span>
+            </button>
+            <button type="button" class="shareOpt" id="shareText">
+              <b>Copy paint list</b><span>Text only, to paste into a message.</span>
+            </button>
+            <p class="muted cardLabel">Card preview</p>
+            <div class="cardPreview"><img id="cardPreview" alt="Scheme card preview" /></div>
+          </div>
+        </div>
+      </div>
+      <input id="photoInput" type="file" accept="image/*" multiple hidden />
       <div id="customModal" class="modal" aria-hidden="true">
         <form id="customForm" class="sheet" role="dialog" aria-modal="true" aria-labelledby="customTitle">
           <div class="sheetBar">

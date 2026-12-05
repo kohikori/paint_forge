@@ -8,6 +8,16 @@ Each update is delivered as two zips:
 
 The version shows at the bottom of the app's Backup tab, so you can check which one is live.
 
+## v1.19
+- Scheme photos: add photos of your finished models to any scheme. The first photo is the cover and
+  shows at the top of the scheme; the rest sit in a strip under it. Tap any photo for a full-screen
+  viewer (swipe or arrows) where you can set the cover, share or delete it (with Undo).
+- Share button on each scheme, with three options: a scheme card (one image with the cover photo,
+  name, notes and every paint with its swatch), all photos plus the paint list as text, or just
+  the paint list copied to paste anywhere.
+- Photos are stored on this device. Backups include them by default (untick the option on the
+  Backup page for a smaller file), and importing a backup restores them.
+
 ## v1.18
 - New app icon: the colour wheel now fills a stylised flame with three cream embers, replacing the
   anvil and paint drop.
