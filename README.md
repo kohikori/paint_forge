@@ -57,7 +57,7 @@ Clearing the browser's site data deletes it.
 
 ## Updating the app
 
-Updates are numbered (v1.8, v1.9, …) and listed in `CHANGELOG.md`. Each one comes as two zips:
+Updates are numbered (v2.0, v2.1, v2.1.1, …) and listed in `CHANGELOG.md`. Each one comes as two zips:
 
 - `paint-forge-vX.Y-changed.zip`: only the files that changed. Upload them and let them replace the old ones.
 - `paint-forge-vX.Y-full.zip`: every file.

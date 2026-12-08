@@ -2531,3 +2531,586 @@ form input {
 #areaNew {
   margin: 0 0 14px;
 }
+
+/* ======================================================================
+   v2.0 redesign: parchment palette, bottom tab bar, round-swatch lists,
+   photo-first scheme cards and a bigger paint sheet. These rules sit last
+   so they win over the older layers above.
+   ====================================================================== */
+
+/* Header: app icon + the current screen's name */
+#app > header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: max(18px, env(safe-area-inset-top)) 18px 6px;
+}
+header .appIcon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+#screenTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app > header .headIcons {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+#app > header .iconBtn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Bottom tab bar, like a native iPhone app */
+#app nav.tabbar {
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 14;
+  display: flex;
+  gap: 0;
+  margin: 0;
+  padding: 4px 6px calc(6px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  box-shadow: 0 -6px 20px #0000000f;
+}
+#app nav.tabbar button {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+#app nav.tabbar button.active {
+  color: var(--accent);
+  font-weight: 700;
+  border: 0;
+  background: none;
+}
+#app nav.tabbar .navCnt {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 6px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--accent2);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+body.dark #app nav.tabbar .navCnt {
+  color: #13202a;
+}
+#app nav.tabbar .navCnt:empty,
+#ownedCount {
+  display: none !important;
+}
+#app main {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+body.selecting #app main {
+  padding-bottom: calc(200px + env(safe-area-inset-bottom));
+}
+.selBar {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+/* The screen name is in the header now, so section intros drop their own heading. */
+.tab > .schemeHead h2 {
+  display: none;
+}
+
+/* Section headings in the lists */
+.typeTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--accent);
+  font-size: 22px;
+}
+.typeTitle .cnt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.typeGroup {
+  margin: 8px 0 26px;
+}
+
+/* Paint lists: round swatch, name, range, tags */
+.plist {
+  display: block;
+  padding: 0 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.plist .prow:last-child {
+  border-bottom: 0;
+}
+.prow:active .psw {
+  transform: scale(0.94);
+}
+.psw {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-size: cover;
+  box-shadow: inset 0 0 0 1px #0000001f;
+  transition: transform 0.12s;
+}
+body.dark .psw {
+  box-shadow: inset 0 0 0 1px #ffffff2b;
+}
+.ptxt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ptxt b {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ptxt small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ptags {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.ptag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ptag.own {
+  background: #e3eaee;
+  color: #243b4a;
+}
+.ptag.altown {
+  background: #ebe5d7;
+  color: #514c43;
+}
+.ptag.buy {
+  background: #f5e1d7;
+  color: #8f3a1c;
+}
+body.dark .ptag.own {
+  background: #2a3940;
+  color: #cfe3ec;
+}
+body.dark .ptag.altown {
+  background: #34372f;
+  color: #d8d5cb;
+}
+body.dark .ptag.buy {
+  background: #42291d;
+  color: #f2ab88;
+}
+/* Select mode: an empty circle on each row, filled when ticked */
+.pchk {
+  display: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  color: #fff;
+  font: 800 14px/22px system-ui, sans-serif;
+  text-align: center;
+}
+body.selecting .pchk {
+  display: block;
+}
+body.selecting .prow.sel .pchk {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+body.selecting .prow.sel .pchk::after {
+  content: "✓";
+}
+body.selecting .prow.sel {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+/* Scheme cards: photo first, then name, colour strip, notes and what went where */
+#schemeList .scheme {
+  padding: 12px;
+  margin-bottom: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+#schemeList .schemePhotos {
+  margin: 0 0 2px;
+}
+#schemeList .photoHero {
+  border-radius: 14px;
+}
+#schemeList .photoStrip {
+  padding: 10px 0 0;
+}
+#schemeList .addPhotos {
+  margin-bottom: 2px;
+}
+.schemeTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+}
+.schemeName {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.schemeName h3 {
+  margin: 0;
+  font-family: "PFCinzel", Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.schemeName p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.pillBtn {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.colourStrip {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.colourStrip span {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  border-radius: 6px;
+  background-size: cover;
+  box-shadow: inset 0 0 0 1px #0000001a;
+}
+#schemeList .schemeNoteBox {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  line-height: 1.5;
+}
+#schemeList .addNotes,
+#schemeList .addAreas {
+  margin-top: 12px;
+}
+#schemeList .wgw {
+  margin-top: 14px;
+  border-radius: 14px;
+}
+.schemePaints {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.schemePaints summary {
+  padding: 11px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.schemePaints summary span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.schemePaints .chipGroup {
+  margin: 4px 12px 0;
+}
+.schemePaints .chips {
+  padding: 0 12px 12px;
+}
+#schemeList .chipEmpty {
+  margin: 12px 0 0;
+}
+#schemeList .schemeBtns {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+#schemeList .schemeBtns button {
+  flex: 1 1 0;
+  height: 46px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.slate {
+  border: 0;
+  background: var(--accent2);
+  color: #fff;
+}
+body.dark .slate {
+  color: #13202a;
+}
+#schemeList .schemeWish {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.schemeDelete {
+  margin-top: 10px;
+}
+.schemeDelete[hidden] {
+  display: none;
+}
+
+/* Paint sheet: big swatch with its name on it */
+#modal .sheet {
+  background: var(--bg);
+}
+#modal .sheetBar {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#modal #close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: #00000059;
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+}
+#modal .sheetBody {
+  padding-top: 14px;
+}
+#detail .hero {
+  height: 220px;
+  margin: 0;
+  padding: 18px;
+  border-radius: 18px;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 8px;
+  text-shadow: none;
+}
+#detail .hero h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+}
+#detail .hero.onDark h2 {
+  color: #fff;
+  text-shadow: 0 1px 3px #0008;
+}
+.heroTag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff2e;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hero.onLight .heroTag {
+  background: #0000001a;
+  color: #1b1712;
+}
+#detail h3 {
+  margin: 18px 0 8px;
+  font-family: "PFCinzel", Georgia, serif;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+#detail .alts {
+  display: block;
+  padding: 0 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+#detail .alt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+#detail .alt:last-child {
+  border-bottom: 0;
+}
+#detail .altText {
+  flex: 1 1 auto;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+#detail .altText b {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+#detail .ownAlt {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+#detail .ownAlt.owned {
+  border-color: var(--accent2);
+  background: var(--accent2);
+  color: #fff;
+}
+body.dark #detail .ownAlt.owned {
+  color: #13202a;
+}
+#detailFoot {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  border-radius: 0;
+}
+#detailFoot .footBtn {
+  border-radius: 999px;
+}
+#detailFoot .qty {
+  justify-self: start;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+#detailFoot .qty button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  font-size: 20px;
+}
+#detailFoot .qty b {
+  min-width: 58px;
+  text-align: center;
+  font-size: 13px;
+}
+#detailFoot .footDone {
+  justify-self: end;
+  height: 44px;
+  padding: 0 26px;
+  border-radius: 999px;
+}
+
+/* Wider screens: keep lists readable, two columns of rows */
+@media (min-width: 820px) {
+  .plist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .plist .prow:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+  }
+}
+/* v2.0 polish */
+#wishList .wishSw {
+  border-radius: 50%;
+}
+.tab > .schemeHead .primary,
+.tab > .schemeHead .secondary,
+.tab > .schemeHead button {
+  white-space: nowrap;
+}
+#ownedGrid .ptag.own {
+  display: none;
+}
