@@ -3275,3 +3275,37 @@ body.dark #detailFoot #wishBtn {
     padding: 0 6px;
   }
 }
+/* v2.1.1: page stays put behind pop-ups */
+body.modalLock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.sheetBody {
+  overscroll-behavior: contain;
+}
+/* v2.2: type badge beside each Library heading; Select sits in the filter row */
+.typeTitle .tb {
+  position: static;
+  flex: none;
+  align-self: center;
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  margin-right: 2px;
+  font: 800 13px/26px system-ui, sans-serif;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+.pillRow .selectToggle {
+  justify-content: center;
+}
+/* v2.2.1: smaller badge between the heading name and its count */
+.typeTitle .tb {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  font: 800 9.5px/17px system-ui, sans-serif;
+}

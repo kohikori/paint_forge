@@ -11,6 +11,19 @@ The version shows at the bottom of the app's Backup tab, so you can check which 
 Version numbers: the second number goes up for new features (2.1, 2.2…), a third number for small
 fixes and tweaks (2.1.1, 2.1.2…), and the first number only when the app changes direction (3.0).
 
+## v2.2.1
+- Library headings: the type badge is smaller and sits between the name and the count ("Base (B) 48").
+
+## v2.2
+- Library: "By hue" is gone; paints are always grouped by type (still in colour order within each).
+- Each Library heading has its type badge beside it (B Base, L Layer, S Shade, C Contrast, D Dry,
+  M Metallic).
+- Select now sits in the filter row: Type, Colour, Owned, Select.
+
+## v2.1.1
+- Pop-ups (paint sheet, edit forms, filters, photos, share) now hold the page still behind them, so
+  swiping inside one no longer scrolls the Library underneath. Closing it returns you to the same spot.
+
 ## v2.1
 - The Library is about your collection now: "Add to scheme" is gone from the paint sheet, the Edit paint
   form and the Library's select bar. Build schemes from the Schemes page with "Edit paints".

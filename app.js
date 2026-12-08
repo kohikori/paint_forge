@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "2.1"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "2.2.1"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -139,6 +139,21 @@
 
   // ---------- Modals ----------
   const stack = [];
+  // While a pop-up is open, pin the page underneath so swipes on iPhone can't scroll it,
+  // then put it back exactly where it was.
+  let lockY = 0;
+  function lockPage(on) {
+    const b = document.body;
+    if (on && !b.classList.contains("modalLock")) {
+      lockY = window.scrollY;
+      b.style.top = `-${lockY}px`;
+      b.classList.add("modalLock");
+    } else if (!on && b.classList.contains("modalLock")) {
+      b.classList.remove("modalLock");
+      b.style.top = "";
+      window.scrollTo(0, lockY);
+    }
+  }
   function openModal(id) {
     const m = $("#" + id);
     m.classList.add("open");
@@ -149,6 +164,7 @@
     if (i > -1) stack.splice(i, 1);
     stack.push(id); // newest modal always sits on top
     stack.forEach((x, k) => ($("#" + x).style.zIndex = 20 + k * 2));
+    lockPage(true);
   }
   function closeModal(id) {
     const m = $("#" + id);
@@ -156,6 +172,7 @@
     m.setAttribute("aria-hidden", "true");
     const i = stack.indexOf(id);
     if (i > -1) stack.splice(i, 1);
+    if (!stack.length) lockPage(false);
   }
   $$(".modal").forEach((m) => {
     m.addEventListener("click", (e) => {
@@ -957,30 +974,16 @@
     let ps = filtered();
     $("#status").textContent = `${ps.length} of ${PAINTS.length} paints`;
     renderToolbar();
-    $("#hueBtn").setAttribute("aria-pressed", String(state.view === "hue"));
-    // Letter badges: shown when paints of every type are mixed together (By hue),
-    // hidden when grouped by type, except Metallic, which mixes Base and Layer paints.
-    $("#grid").classList.toggle("byType", state.view !== "hue");
-    $("#legend").hidden = true; // type is written on every row now
-    if (state.view === "hue") {
-      $("#grid").innerHTML = ps.length
-        ? `<section class="typeGroup"><h2 class="typeTitle">All paints <span class="cnt">${ps.length} · by hue</span></h2><div class="plist">${ps
-            .slice()
-            .sort(byHue)
-            .map(tile)
-            .join("")}</div></section>`
-        : '<p class="muted">No paints match these filters.</p>';
-      return bindTiles($("#grid"));
-    }
+    $("#legend").hidden = true;
     $("#grid").innerHTML = types
       .map((t) => {
         let tp = ps
           .filter((p) => p.type === t)
           .sort(byHue);
         if (!tp.length) return "";
-        return `<section class="typeGroup" data-type="${t}"><h2 class="typeTitle">${t} <span class="cnt">${tp.length}</span></h2><div class="plist">${tp.map(tile).join("")}</div></section>`;
+        return `<section class="typeGroup" data-type="${t}"><h2 class="typeTitle">${t}<i class="tb tb-${t === "Metallic" ? "Metal" : t}" aria-hidden="true">${typeLetter[t]}</i><span class="cnt">${tp.length}</span></h2><div class="plist">${tp.map(tile).join("")}</div></section>`;
       })
-      .join("");
+      .join("") || '<p class="muted">No paints match these filters.</p>';
     bindTiles($("#grid"));
   }
 
@@ -1710,10 +1713,6 @@
     window.scrollTo(0, 0);
   };
   $("#search").addEventListener("input", renderLibrary);
-  $("#hueBtn").onclick = () => {
-    state.view = state.view === "hue" ? "type" : "hue";
-    save();
-  };
   // One form for new schemes and for editing an existing scheme's name and notes.
   let detailsId = null;
   function openSchemeForm(id) {
