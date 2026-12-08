@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "2.0"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "2.1"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -995,6 +995,10 @@
     return `<div class="noalt"><b>No compelling alternative</b>${msg} You may need to keep buying the Citadel pot or mix your own.</div>`;
   }
   const schemesWith = (ref) => state.schemes.filter((s) => s.paints.includes(ref));
+  function schemeShort(ref) {
+    const n = schemesWith(ref).length;
+    return n ? `In ${n} scheme${n > 1 ? "s" : ""}` : "Add to scheme";
+  }
   function schemeBtnLabel(ref) {
     const n = schemesWith(ref).length;
     return `Add to scheme<small>${n ? `In ${n} scheme${n > 1 ? "s" : ""}` : "Not in a scheme yet"}</small>`;
@@ -1021,8 +1025,7 @@
             .join("")
         : '<p class="muted noAltShort">No close alternative. Stick with the Citadel pot or mix your own.</p>'
     }</div>`;
-    const nScheme = schemesWith(id).length;
-    $("#detailFoot").innerHTML = `<button type="button" id="addTo" class="footBtn">${nScheme ? `In ${nScheme} scheme${nScheme > 1 ? "s" : ""}` : "Add to scheme"}</button><button type="button" id="wishBtn" class="footBtn${onWish(id) ? " on" : ""}">${onWish(id) ? "✓ To buy" : "+ To buy"}</button><div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="detailDone" class="primary footDone">Done</button>`;
+    $("#detailFoot").innerHTML = `<div class="qty"><button type="button" id="minus" aria-label="One fewer">−</button><b>${q} owned</b><button type="button" id="plus" aria-label="One more">+</button></div><button type="button" id="wishBtn" class="footBtn${onWish(id) ? " on" : ""}">${onWish(id) ? "✓ To buy" : "+ To buy"}</button><button type="button" id="detailDone" class="primary footDone">Done</button>`;
     const keep = $("#modal .sheetBody").scrollTop;
     const wasOpen = $("#modal").classList.contains("open");
     if (!(refresh && wasOpen)) openModal("modal");
@@ -1041,7 +1044,6 @@
       openPaint(id, true);
     };
     $("#detailDone").onclick = () => closeModal("modal");
-    $("#addTo").onclick = () => openPicker([id]);
     $("#wishBtn").onclick = () => {
       const was = onWish(id);
       toggleWish(id);
@@ -1126,12 +1128,10 @@
     draftLink = d.link ?? null;
     showLink();
     updatePreview();
-    $("#cScheme").style.display = c ? "" : "none";
     $("#cDelete").style.display = c ? "" : "none";
-    $("#cScheme").innerHTML = c ? schemeBtnLabel(customRef(c)) : "";
     $("#cWish").style.display = c ? "" : "none";
     if (c) {
-      $("#cWish").textContent = onWish(customRef(c)) ? "✓ On To Buy list" : "+ To buy";
+      $("#cWish").textContent = onWish(customRef(c)) ? "✓ To buy" : "+ To buy";
       $("#cWish").classList.toggle("on", onWish(customRef(c)));
     }
     $("#customForm button[type=submit]").textContent = wishMode ? "Add to list" : "Save paint";
@@ -1180,13 +1180,12 @@
     if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
     toast(editing ? "Paint updated" : wishMode ? "Added to To Buy" : "Paint added");
   };
-  $("#cScheme").onclick = () => editing && openPicker(["c:" + editing]);
   $("#cWish").onclick = () => {
     if (!editing) return;
     const r = "c:" + editing,
       was = onWish(r);
     toggleWish(r);
-    $("#cWish").textContent = was ? "+ To buy" : "✓ On To Buy list";
+    $("#cWish").textContent = was ? "+ To buy" : "✓ To buy";
     $("#cWish").classList.toggle("on", !was);
     toast(was ? "Removed from To Buy" : "Added to To Buy");
   };
@@ -1398,7 +1397,7 @@
   function afterPick() {
     if (current != null && $("#modal").classList.contains("open")) openPaint(current, true);
     if (editing && $("#customModal").classList.contains("open"))
-      $("#cScheme").innerHTML = schemeBtnLabel("c:" + editing);
+      if ($("#cScheme")) $("#cScheme").textContent = schemeShort("c:" + editing);
   }
   function pickScheme(id) {
     const s = state.schemes.find((x) => x.id === id);
@@ -1610,7 +1609,6 @@
       : n
         ? `${n} selected`
         : "Tap paints to select";
-    $("#selScheme").disabled = !n;
     $("#selWish").disabled = !n;
     const anyCit = [...selected].some((r) => typeof r === "number" && !state.owned[r]);
     $("#selOwned").disabled = !anyCit;
@@ -1665,7 +1663,6 @@
   }
   $("#selSave").onclick = () => finishSchemeEdit(true);
   $("#selCancel").onclick = () => finishSchemeEdit(false);
-  $("#selScheme").onclick = () => selected.size && openPicker([...selected]);
   $("#selWish").onclick = () => {
     const add = [...selected].filter((r) => !onWish(r));
     state.wish.push(...add);

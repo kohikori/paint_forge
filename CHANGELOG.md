@@ -11,6 +11,20 @@ The version shows at the bottom of the app's Backup tab, so you can check which 
 Version numbers: the second number goes up for new features (2.1, 2.2…), a third number for small
 fixes and tweaks (2.1.1, 2.1.2…), and the first number only when the app changes direction (3.0).
 
+## v2.1
+- The Library is about your collection now: "Add to scheme" is gone from the paint sheet, the Edit paint
+  form and the Library's select bar. Build schemes from the Schemes page with "Edit paints".
+- Paint sheet footer on one line: owned count, To buy (slate blue), Done.
+- Edit paint buttons on one line: Delete, To buy (slate blue), Save paint.
+
+## v2.0.2
+- Edit paint: buttons back to their original colours (slate Add to scheme, orange Save, red Delete),
+  with "+ To buy" in a mild green.
+
+## v2.0.1
+- Edit paint (other-brand paints): the buttons now line up like the paint sheet. "Add to scheme" and
+  "+ To buy" sit side by side, with Delete on the left and Save at the bottom right.
+
 ## v2.0 (redesign)
 - New look: the parchment palette and Cinzel headings, tidied up, with the flame icon and the current
   screen's name at the top.

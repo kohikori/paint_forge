@@ -3114,3 +3114,164 @@ body.dark #detail .ownAlt.owned {
 #ownedGrid .ptag.own {
   display: none;
 }
+/* v2.0.1: edit-paint buttons in the same layout as the paint sheet footer */
+#customForm .formActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "scheme wish" "del save";
+  gap: 10px;
+  margin-top: 18px;
+}
+#customForm .formActions button {
+  height: 44px;
+  margin: 0;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#cScheme,
+#cWish {
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+#cScheme {
+  grid-area: scheme;
+}
+#cWish {
+  grid-area: wish;
+}
+#cWish.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#cDelete {
+  grid-area: del;
+  justify-self: start;
+  padding: 0 20px;
+  border: 1px solid #b3261e66;
+  background: none;
+  color: #b3261e;
+}
+body.dark #cDelete {
+  color: #f19b93;
+  border-color: #f19b9366;
+}
+#customForm .formActions button[type="submit"] {
+  grid-area: save;
+  justify-self: end;
+  padding: 0 26px;
+}
+#cScheme,
+#cWish,
+#cDelete,
+#customForm .formActions button[type="submit"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.1;
+}
+#cScheme[style*="none"],
+#cWish[style*="none"],
+#cDelete[style*="none"] {
+  display: none;
+}
+/* v2.0.2: edit-paint buttons back to their original colours; To buy in a mild green */
+#cScheme {
+  border: 0;
+  background: var(--accent2);
+  color: #fff;
+}
+#cWish,
+#cWish.on {
+  border: 0;
+  background: #4e7a53;
+  color: #fff;
+}
+#cDelete {
+  border: 0;
+  background: #a43232;
+  color: #fff;
+}
+body.dark #cScheme {
+  color: #13202a;
+}
+body.dark #cWish,
+body.dark #cWish.on {
+  background: #8fbf8f;
+  color: #14231a;
+}
+body.dark #cDelete {
+  background: #c45252;
+  color: #fff;
+}
+/* v2.1: no "Add to scheme" in the Library flow, so both footers fit on one line */
+#customForm .formActions {
+  display: flex;
+  grid-template-areas: none;
+  gap: 8px;
+}
+#customForm .formActions button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 10px;
+}
+#customForm .formActions button[type="submit"] {
+  padding: 0 10px;
+}
+#cWish,
+#cWish.on {
+  background: var(--accent2);
+  color: #fff;
+}
+body.dark #cWish,
+body.dark #cWish.on {
+  background: var(--accent2);
+  color: #13202a;
+}
+#detailFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#detailFoot .qty {
+  flex: none;
+}
+#detailFoot #wishBtn {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  background: var(--accent2);
+  color: #fff;
+}
+body.dark #detailFoot #wishBtn {
+  color: #13202a;
+}
+#detailFoot .footDone {
+  flex: none;
+  padding: 0 22px;
+}
+@media (max-width: 360px) {
+  #detailFoot {
+    gap: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  #detailFoot .qty button {
+    width: 30px;
+  }
+  #detailFoot .qty b {
+    min-width: 0;
+    padding: 0 2px;
+  }
+  #detailFoot .footDone {
+    padding: 0 14px;
+  }
+  #detailFoot #wishBtn {
+    padding: 0 6px;
+  }
+}
