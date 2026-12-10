@@ -11,6 +11,29 @@ The version shows at the bottom of the app's Backup tab, so you can check which 
 Version numbers: the second number goes up for new features (2.1, 2.2…), a third number for small
 fixes and tweaks (2.1.1, 2.1.2…), and the first number only when the app changes direction (3.0).
 
+## v2.4
+- Adding a paint (from To Buy or My Paints) now starts with a search box. Type a few letters to see
+  matching paints from every brand, with swatches: your own paints, Citadel paints and the other-brand
+  alternatives the app knows. Pick one and the brand, colour and colour family fill in.
+- Picking a Citadel paint from To Buy adds that Citadel paint to the list. From My Paints it opens the
+  paint. Picking one of your own paints from To Buy adds it to the list.
+- No colour is pre-filled any more. The preview stays empty until you pick a paint or choose a colour,
+  and Add stays greyed out until the paint has a name and a brand.
+- "Add as a new paint" at the bottom of the list keeps what you typed for a paint the app doesn't know.
+
+## v2.3
+- Scheme files: Import on the Backup tab now recognises a scheme file and adds its schemes (with their
+  paints, notes and What went where, plus any other-brand paints they need) alongside everything you
+  already have. A normal backup file still replaces everything, as before.
+
+## v2.2.3
+- Paint data: Skrag Brown's Pro Acryl alternative is now Orange Brown. The old match, Golden Brown,
+  is a pale tan and looked nothing like it in person.
+
+## v2.2.2
+- iPhone: the page starts below the status bar again, so the system's frosted blur no longer sits over
+  the screen title.
+
 ## v2.2.1
 - Library headings: the type badge is smaller and sits between the name and the count ("Base (B) 48").
 

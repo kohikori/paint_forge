@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "2.2.1"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "2.4"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -1075,26 +1075,41 @@
   }
 
   // ---------- Other-brand paint editor ----------
+  $("#cBrand").insertAdjacentHTML("beforeend", `<option value="">Choose brand</option>`);
   BRANDS.forEach(([b]) => $("#cBrand").insertAdjacentHTML("beforeend", `<option>${esc(b)}</option>`));
+  $("#cFamily").insertAdjacentHTML("beforeend", `<option value="">Not set</option>`);
   families.forEach((f) => $("#cFamily").insertAdjacentHTML("beforeend", `<option>${f}</option>`));
   let editing = null; // id of the custom paint being edited, or null for a new one
   let draftLink = null;
-  function fillNames() {
-    const m = KNOWN[$("#cBrand").value];
-    $("#cNames").innerHTML = m ? [...m.keys()].sort().map((n) => `<option value="${esc(n)}">`).join("") : "";
-  }
+  let hexSet = false; // has a colour been chosen (picked from search or set by hand)?
+  const UNSET_HEX = "#9a958b";
   function updatePreview() {
     const hex = $("#cHex").value;
-    $("#cHexText").textContent = hex;
+    const name = $("#cName").value.trim();
+    $("#cHexText").textContent = hexSet ? hex : "Not set, tap to choose";
+    $("#customForm .colorField").classList.toggle("unset", !hexSet);
     const pv = $("#customPreview");
-    pv.style.background = hex;
-    pv.className = "customPreview " + txtTone({ hex });
-    $("#customPreviewName").textContent = $("#cName").value.trim() || "New paint";
+    if (hexSet) {
+      pv.style.background = hex;
+      pv.className = "customPreview " + txtTone({ hex });
+      $("#customPreviewName").textContent = name || "New paint";
+    } else {
+      pv.style.background = "";
+      pv.className = "customPreview empty";
+      $("#customPreviewName").textContent = name ? `${name}: choose a colour below` : "Search for a paint, or type a new name";
+    }
+    updateSubmit();
+  }
+  function updateSubmit() {
+    const ok = !!$("#cName").value.trim() && !!$("#cBrand").value;
+    $("#customForm button[type=submit]").disabled = !ok;
+    $("#cClear").style.visibility = $("#cName").value ? "visible" : "hidden";
   }
   function showLink() {
     const p = draftLink != null && PAINTS.find((x) => x.id === draftLink);
     $("#cLink").innerHTML = p
-      ? `Listed as an alternative to Citadel <button type="button" class="linkBtn" data-id="${p.id}">${esc(p.name)}</button>`
+      ? `Listed as an alternative to Citadel <button type="button" class="linkBtn" data-id="${p.id}">${esc(p.name)}</button>.` +
+        (editing ? "" : " Colour is approximate, so adjust it if yours looks different.")
       : "";
     const lb = $("#cLink .linkBtn");
     if (lb) lb.onclick = () => openPaint(+lb.dataset.id);
@@ -1108,50 +1123,208 @@
       draftLink = hit.id;
       $("#cHex").value = hit.hex.toLowerCase();
       $("#cFamily").value = hit.family;
+      hexSet = true;
     } else if (!editing) draftLink = null;
     showLink();
     updatePreview();
   }
+
+  // ---- Search-as-you-type suggestions (v2.4) ----
+  function suggestions(q) {
+    const nq = norm(q);
+    if (nq.length < 2) return [];
+    const out = [];
+    const seen = new Set();
+    const score = (name) => {
+      const n = norm(name);
+      if (n.startsWith(nq)) return 0;
+      if (n.split(" ").some((w) => w.startsWith(nq))) return 1;
+      if (n.includes(nq)) return 2;
+      return -1;
+    };
+    const add = (o) => {
+      const sc = score(o.name);
+      if (sc < 0) return;
+      const k = o.brand + "|" + norm(o.name);
+      if (seen.has(k)) return;
+      seen.add(k);
+      o.score = sc;
+      out.push(o);
+    };
+    // The user's own paints first, then Citadel, then known other-brand matches
+    state.custom.forEach((c) => {
+      if (editing) return;
+      add({ kind: "custom", brand: c.brand, name: c.name, hex: c.hex, sub: c.brand + (c.qty > 0 ? " · in My Paints" : onWish(customRef(c)) ? " · on To Buy" : ""), c });
+    });
+    if (!editing)
+      PAINTS.forEach((p) => add({ kind: "citadel", brand: "Citadel", name: p.name, hex: p.hex, sub: "Citadel · " + p.range, p }));
+    Object.entries(KNOWN).forEach(([brand, m]) =>
+      m.forEach((p, n) => add({ kind: "known", brand, name: n, hex: p.hex, sub: `${brand} · close to ${p.name}`, p })),
+    );
+    const order = { custom: 0, citadel: 1, known: 2 };
+    out.sort((a, b) => a.score - b.score || order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
+    return out.slice(0, 6);
+  }
+  let sugList = [];
+  function hl(name, q) {
+    const i = name.toLowerCase().indexOf(q.trim().toLowerCase());
+    if (!q.trim() || i < 0) return esc(name);
+    const e = i + q.trim().length;
+    return esc(name.slice(0, i)) + "<b>" + esc(name.slice(i, e)) + "</b>" + esc(name.slice(e));
+  }
+  function renderSuggest() {
+    const q = $("#cName").value;
+    const box = $("#cSuggest");
+    sugList = suggestions(q);
+    if (norm(q).length < 2 || (sugList.length === 1 && norm(sugList[0].name) === norm(q) && sugList[0].brand === $("#cBrand").value)) {
+      box.hidden = true;
+      $("#cName").setAttribute("aria-expanded", "false");
+      return;
+    }
+    box.innerHTML =
+      sugList
+        .map(
+          (o, i) =>
+            `<button type="button" class="sugRow" role="option" data-i="${i}"><i class="sugSw" style="background:${esc(o.hex)}"></i><span class="sugTxt"><span class="sugName">${hl(o.name, q)}</span><span class="sugSub">${esc(o.sub)}</span></span>${o.kind === "citadel" ? '<span class="sugTag">Citadel</span>' : o.kind === "custom" ? '<span class="sugTag">Yours</span>' : ""}</button>`,
+        )
+        .join("") +
+      `<button type="button" class="sugRow sugNew" data-i="-1"><i class="sugSw">+</i><span class="sugTxt"><span class="sugName">Add “${esc(q.trim())}” as a new paint</span></span></button>`;
+    box.hidden = false;
+    $("#cName").setAttribute("aria-expanded", "true");
+  }
+  function hideSuggest() {
+    $("#cSuggest").hidden = true;
+    $("#cName").setAttribute("aria-expanded", "false");
+  }
+  function pickSuggestion(o) {
+    hideSuggest();
+    if (!o) {
+      // Keep the typed name as a new paint
+      if (!editing) draftLink = null;
+      showLink();
+      updatePreview();
+      if (!$("#cBrand").value) $("#cBrand").focus();
+      else $("#cName").blur();
+      return;
+    }
+    if (o.kind === "citadel") {
+      const p = o.p;
+      closeModal("customModal");
+      if (wishMode) {
+        if (!onWish(p.id)) {
+          state.wish.push(p.id);
+          save();
+          toast(`${p.name} added to To Buy`);
+        } else toast(`${p.name} is already on To Buy`);
+      } else openPaint(p.id);
+      return;
+    }
+    if (o.kind === "custom") {
+      const c = o.c;
+      if (wishMode) {
+        closeModal("customModal");
+        if (!onWish(customRef(c))) {
+          state.wish.push(customRef(c));
+          save();
+          toast(`${c.name} added to To Buy`);
+        } else toast(`${c.name} is already on To Buy`);
+      } else openCustom(c.id);
+      return;
+    }
+    $("#cBrand").value = o.brand;
+    $("#cName").value = o.name;
+    $("#cHex").value = o.hex.toLowerCase();
+    $("#cFamily").value = o.p.family;
+    draftLink = o.p.id;
+    hexSet = true;
+    showLink();
+    updatePreview();
+    $("#cName").blur();
+  }
+  $("#cSuggest").addEventListener("pointerdown", (e) => e.preventDefault()); // keep focus so blur doesn't hide the list first
+  $("#cSuggest").addEventListener("click", (e) => {
+    const b = e.target.closest(".sugRow");
+    if (!b) return;
+    const i = +b.dataset.i;
+    pickSuggestion(i < 0 ? null : sugList[i]);
+  });
+  $("#cName").addEventListener("blur", () => setTimeout(hideSuggest, 150));
+  $("#cName").addEventListener("focus", renderSuggest);
+  $("#cName").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#cSuggest").hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      hideSuggest();
+    } else if (e.key === "Enter" && !$("#cSuggest").hidden) {
+      e.preventDefault();
+      pickSuggestion(sugList[0] || null);
+    }
+  });
+  $("#cClear").onclick = () => {
+    $("#cName").value = "";
+    if (!editing) {
+      draftLink = null;
+      hexSet = false;
+      $("#cBrand").value = "";
+      $("#cFamily").value = "";
+      $("#cHex").value = UNSET_HEX;
+    }
+    showLink();
+    updatePreview();
+    hideSuggest();
+    $("#cName").focus();
+  };
+
   let wishMode = false; // editor opened from To Buy "+ Add": saves to the list, not My Paints
   function openCustom(id, preset, forWish) {
     const c = id ? state.custom.find((x) => x.id === id) : null;
     if (id && !c) return;
     editing = c ? c.id : null;
     wishMode = !c && !!forWish;
-    const d = c || Object.assign({ brand: BRANDS[0][0], name: "", hex: "#7a6a55", family: "Brown", qty: 1, notes: "", link: null }, preset || {});
+    const d = c || Object.assign({ brand: "", name: "", hex: null, family: "", qty: 1, notes: "", link: null }, preset || {});
+    hexSet = !!d.hex;
     $("#customTitle").textContent = c ? "Edit paint" : wishMode ? "Add to To Buy" : "Add paint";
     $("#cQtyWrap").style.display = wishMode ? "none" : "";
     $("#cBrand").value = d.brand;
-    fillNames();
     $("#cName").value = d.name;
-    $("#cHex").value = d.hex.toLowerCase();
-    $("#cFamily").value = d.family || "Brown";
+    $("#cHex").value = (d.hex || UNSET_HEX).toLowerCase();
+    $("#cFamily").value = d.family || "";
     $("#cQty").value = d.qty;
     $("#cNotes").value = d.notes || "";
     draftLink = d.link ?? null;
+    hideSuggest();
     showLink();
-    updatePreview();
     $("#cDelete").style.display = c ? "" : "none";
     $("#cWish").style.display = c ? "" : "none";
     if (c) {
       $("#cWish").textContent = onWish(customRef(c)) ? "✓ To buy" : "+ To buy";
       $("#cWish").classList.toggle("on", onWish(customRef(c)));
     }
-    $("#customForm button[type=submit]").textContent = wishMode ? "Add to list" : "Save paint";
+    $("#customForm button[type=submit]").textContent = c ? "Save paint" : wishMode ? "Add to list" : "Add paint";
+    updatePreview();
     openModal("customModal");
   }
   $("#cBrand").onchange = () => {
-    fillNames();
     matchKnown();
+    if (!$("#cSuggest").hidden) renderSuggest();
   };
-  $("#cName").addEventListener("input", matchKnown);
-  $("#cHex").addEventListener("input", updatePreview);
+  $("#cName").addEventListener("input", () => {
+    matchKnown();
+    renderSuggest();
+  });
+  const onHex = () => {
+    hexSet = true;
+    updatePreview();
+  };
+  $("#cHex").addEventListener("input", onHex);
+  $("#cHex").addEventListener("change", onHex);
   $("#addCustom").onclick = () => openCustom(null);
   $("#customForm").onsubmit = (e) => {
     e.preventDefault();
     const name = $("#cName").value.trim();
     if (!name) return;
     const brand = $("#cBrand").value;
+    if (!brand) return $("#cBrand").focus();
     const dupe = findCustom(brand, name);
     if (wishMode && dupe) {
       if (!onWish(customRef(dupe))) state.wish.push(customRef(dupe));
@@ -1166,8 +1339,8 @@
     const data = {
       brand,
       name,
-      hex: $("#cHex").value,
-      family: $("#cFamily").value,
+      hex: hexSet ? $("#cHex").value : UNSET_HEX,
+      family: $("#cFamily").value || "Grey",
       qty: wishMode ? 0 : Math.max(0, Math.min(99, parseInt($("#cQty").value, 10) || 0)),
       notes: $("#cNotes").value.trim(),
       link: draftLink,
@@ -1812,9 +1985,81 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+  // A scheme file adds schemes (and any other-brand paints they need) without touching anything else.
+  // Citadel paints are named, so the file works whatever ids this copy of the app uses.
+  function importSchemePack(pack) {
+    const byName = new Map(PAINTS.map((p) => [p.name.toLowerCase(), p.id]));
+    const keyRef = {};
+    const added = { schemes: [], paints: 0, missing: [] };
+    (pack.custom || []).forEach((cp) => {
+      const hit = state.custom.find(
+        (c) => c.brand.toLowerCase() === String(cp.brand).toLowerCase() && c.name.toLowerCase() === String(cp.name).toLowerCase(),
+      );
+      if (hit) {
+        keyRef[cp.key] = "c:" + hit.id;
+        return;
+      }
+      const c = {
+        id: uid(),
+        brand: String(cp.brand || "Other"),
+        name: String(cp.name || "Paint"),
+        hex: /^#[0-9a-f]{6}$/i.test(cp.hex || "") ? cp.hex : "#888888",
+        family: families.includes(cp.family) ? cp.family : "Brown",
+        qty: Math.max(0, parseInt(cp.qty, 10) || 0),
+        notes: String(cp.notes || ""),
+        link: cp.link ? byName.get(String(cp.link).toLowerCase()) || null : null,
+      };
+      state.custom.push(c);
+      keyRef[cp.key] = "c:" + c.id;
+      added.paints++;
+    });
+    const ref = (name) => {
+      const n = String(name || "");
+      if (n.startsWith("custom:")) return keyRef[n.slice(7)] || null;
+      const id = byName.get(n.toLowerCase());
+      if (id === undefined) added.missing.push(n);
+      return id === undefined ? null : id;
+    };
+    (pack.schemes || []).forEach((sp) => {
+      let name = String(sp.name || "Imported scheme");
+      if (state.schemes.some((x) => x.name.toLowerCase() === name.toLowerCase())) name += " (imported)";
+      const paints = [...new Set((sp.paints || []).map(ref).filter((r) => r !== null))];
+      const areas = (sp.areas || []).map((a) => ({
+        id: uid(),
+        name: String(a.name || "Area"),
+        steps: (a.steps || [])
+          .map((st) => ({ ref: ref(st.paint), role: ROLES.includes(st.role) ? st.role : "Base", note: String(st.note || "") }))
+          .filter((st) => st.ref !== null),
+      }));
+      // every paint used in an area belongs to the scheme too
+      areas.forEach((a) => a.steps.forEach((st) => paints.includes(st.ref) || paints.push(st.ref)));
+      state.schemes.push({ id: uid(), name, notes: String(sp.notes || ""), paints, photos: [], areas });
+      added.schemes.push(name);
+    });
+    return added;
+  }
   $("#import").onchange = async (e) => {
+    let raw;
     try {
-      let x = normalise(JSON.parse(await e.target.files[0].text()));
+      raw = JSON.parse(await e.target.files[0].text());
+    } catch {
+      raw = null;
+    }
+    if (raw && raw.kind === "paintForgeSchemes") {
+      e.target.value = "";
+      const n = (raw.schemes || []).length;
+      if (!confirm(`Add ${n} scheme${n === 1 ? "" : "s"} from this file? Everything you already have stays as it is.`)) return;
+      const r = importSchemePack(raw);
+      save();
+      goTab("schemes");
+      toast(
+        `Added ${r.schemes.join(", ")}${r.paints ? ` and ${r.paints} other-brand paint${r.paints === 1 ? "" : "s"}` : ""}` +
+          (r.missing.length ? `. Not found: ${[...new Set(r.missing)].join(", ")}` : ""),
+      );
+      return;
+    }
+    try {
+      let x = normalise(raw);
       if (!x) throw 0;
       const photos = x.photos || {};
       delete x.photos;

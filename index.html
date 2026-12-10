@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Paint Forge</title>
     <meta name="theme-color" content="#f4f1e8" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -44,13 +44,11 @@
               <button id="typeBtn" class="pill drop" type="button" aria-haspopup="dialog">Type</button>
               <button id="famBtn" class="pill drop" type="button" aria-haspopup="dialog">Colour</button>
               <button id="ownedOnly" class="pill toggle" type="button" aria-pressed="false">Owned</button>
-              <button id="hueBtn" class="pill toggle" type="button" aria-pressed="false" title="Show every paint in one grid, in colour order">By hue</button>
-              <button class="selectToggle pill strong wideOnly" type="button">Select</button>
+              <button class="selectToggle pill strong" type="button">Select</button>
             </div>
           </div>
           <div class="statusRow">
             <p class="status"><span id="status"></span> <button id="clearFilters" class="linkBtn" type="button" hidden>Clear filters</button></p>
-            <button class="selectToggle pill strong narrowOnly" type="button">Select</button>
           </div>
           <div class="legend" id="legend">
             <span><i class="tb tb-Base">B</i>Base</span><span><i class="tb tb-Layer">L</i>Layer</span
@@ -104,7 +102,7 @@
           <div class="backup">
             <button id="export" class="primary">Export JSON</button
             ><label class="import"
-              >Import JSON<input id="import" type="file" accept="application/json" /></label
+              >Import JSON<input id="import" type="file" accept=".json,application/json" /></label
             ><button id="reset" class="danger">Reset saved data</button>
           </div>
           <label class="check exportPhotos"><input id="exportPhotos" type="checkbox" checked /> Include scheme photos in the export (larger file)</label>
@@ -267,15 +265,21 @@
             <button type="button" class="close" aria-label="Close">×</button>
           </div>
           <div class="sheetBody">
+            <label for="cName">Paint</label>
+            <div class="searchWrap">
+              <div class="searchField">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                <input id="cName" required maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false"
+                  placeholder="Search paints or type a name" role="combobox" aria-autocomplete="list" aria-controls="cSuggest" aria-expanded="false" />
+                <button id="cClear" type="button" class="cClear" aria-label="Clear">×</button>
+              </div>
+              <div id="cSuggest" class="cSuggest" role="listbox" hidden></div>
+            </div>
             <div id="customPreview" class="customPreview"><span id="customPreviewName">New paint</span></div>
-            <label>Brand<select id="cBrand"></select></label>
-            <label
-              >Paint name<input id="cName" required maxlength="80" list="cNames" autocomplete="off"
-                placeholder="Start typing to see known paints" /></label>
-            <datalist id="cNames"></datalist>
             <p id="cLink" class="muted cLink"></p>
+            <label>Brand<select id="cBrand"></select></label>
             <div class="formRow">
-              <label>Colour<span class="colorField"><input id="cHex" type="color" value="#7a6a55" /><code id="cHexText">#7a6a55</code></span></label>
+              <label>Colour<span class="colorField"><input id="cHex" type="color" value="#9a958b" /><i class="swUnset" aria-hidden="true"></i><code id="cHexText">Not set</code></span></label>
               <label>Colour family<select id="cFamily"></select></label>
               <label id="cQtyWrap">Owned<input id="cQty" type="number" min="0" max="99" value="1" inputmode="numeric" /></label>
             </div>
