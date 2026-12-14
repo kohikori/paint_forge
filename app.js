@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "2.4"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "2.4.1"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -1987,10 +1987,10 @@
   };
   // A scheme file adds schemes (and any other-brand paints they need) without touching anything else.
   // Citadel paints are named, so the file works whatever ids this copy of the app uses.
-  function importSchemePack(pack) {
+  async function importSchemePack(pack) {
     const byName = new Map(PAINTS.map((p) => [p.name.toLowerCase(), p.id]));
     const keyRef = {};
-    const added = { schemes: [], paints: 0, missing: [] };
+    const added = { schemes: [], paints: 0, photos: 0, missing: [] };
     (pack.custom || []).forEach((cp) => {
       const hit = state.custom.find(
         (c) => c.brand.toLowerCase() === String(cp.brand).toLowerCase() && c.name.toLowerCase() === String(cp.name).toLowerCase(),
@@ -2020,7 +2020,7 @@
       if (id === undefined) added.missing.push(n);
       return id === undefined ? null : id;
     };
-    (pack.schemes || []).forEach((sp) => {
+    for (const sp of pack.schemes || []) {
       let name = String(sp.name || "Imported scheme");
       if (state.schemes.some((x) => x.name.toLowerCase() === name.toLowerCase())) name += " (imported)";
       const paints = [...new Set((sp.paints || []).map(ref).filter((r) => r !== null))];
@@ -2033,9 +2033,23 @@
       }));
       // every paint used in an area belongs to the scheme too
       areas.forEach((a) => a.steps.forEach((st) => paints.includes(st.ref) || paints.push(st.ref)));
-      state.schemes.push({ id: uid(), name, notes: String(sp.notes || ""), paints, photos: [], areas });
+      // Photos travel in the file as image data URLs (v2.4.1)
+      const photos = [];
+      for (const u of Array.isArray(sp.photos) ? sp.photos : []) {
+        if (typeof u !== "string" || !u.startsWith("data:image/")) continue;
+        try {
+          const img = await loadImage(u);
+          const rec = { id: uid(), full: await shrink(img, 2048, 0.86), thumb: await shrink(img, 480, 0.8) };
+          await PhotoDB.put(rec);
+          photos.push(rec.id);
+          added.photos++;
+        } catch (err) {
+          console.warn("pack photo failed", err);
+        }
+      }
+      state.schemes.push({ id: uid(), name, notes: String(sp.notes || ""), paints, photos, areas });
       added.schemes.push(name);
-    });
+    }
     return added;
   }
   $("#import").onchange = async (e) => {
@@ -2049,11 +2063,12 @@
       e.target.value = "";
       const n = (raw.schemes || []).length;
       if (!confirm(`Add ${n} scheme${n === 1 ? "" : "s"} from this file? Everything you already have stays as it is.`)) return;
-      const r = importSchemePack(raw);
+      const r = await importSchemePack(raw);
       save();
       goTab("schemes");
       toast(
         `Added ${r.schemes.join(", ")}${r.paints ? ` and ${r.paints} other-brand paint${r.paints === 1 ? "" : "s"}` : ""}` +
+          (r.photos ? ` with ${r.photos} photo${r.photos === 1 ? "" : "s"}` : "") +
           (r.missing.length ? `. Not found: ${[...new Set(r.missing)].join(", ")}` : ""),
       );
       return;
