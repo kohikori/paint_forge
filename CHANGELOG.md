@@ -11,6 +11,9 @@ The version shows at the bottom of the app's Backup tab, so you can check which 
 Version numbers: the second number goes up for new features (2.1, 2.2…), a third number for small
 fixes and tweaks (2.1.1, 2.1.2…), and the first number only when the app changes direction (3.0).
 
+## v2.4.2
+- Smoother app icon: the flame's outline no longer has small kinks, and its underside is one round curve.
+
 ## v2.4.1
 - Scheme files can now carry photos. Importing one adds its photos to the new scheme.
 
