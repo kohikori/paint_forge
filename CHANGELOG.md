@@ -11,6 +11,12 @@ The version shows at the bottom of the app's Backup tab, so you can check which 
 Version numbers: the second number goes up for new features (2.1, 2.2…), a third number for small
 fixes and tweaks (2.1.1, 2.1.2…), and the first number only when the app changes direction (3.0).
 
+## v2.5
+- New Recipe PDF in each scheme's Share menu: a printable recipe in the style of the Krieg bases PDF, with the
+  scheme notes, a paint list with Pro Acryl and Army Painter alternatives and "Have it" boxes (ticked for paints you
+  own), then numbered steps for each area with checkboxes, and ruled lines for your own notes.
+- New files: jspdf.umd.min.js (the PDF library, MIT licence) and cinzel.ttf (the title font).
+
 ## v2.4.3
 - Export now opens the iPhone share sheet, so Save to Files is one tap away. Backups are named with the date
   (paint-forge-backup-2026-12-15.json), so older ones aren't overwritten.

@@ -4,7 +4,7 @@
 // newest files from GitHub (checked with the server, never a stale browser copy);
 // when you're offline the last good copy is used. Bumping VERSION is no longer needed
 // for updates to show up, but it does clear out old cached files.
-const VERSION = 'paint-forge-2.4.3'; // keep in step with APP_VERSION in app.js
+const VERSION = 'paint-forge-2.5'; // keep in step with APP_VERSION in app.js
 
 const FILES = [
   './',
@@ -17,7 +17,9 @@ const FILES = [
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './jspdf.umd.min.js',
+  './cinzel.ttf'
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "2.4.3"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "2.5"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -664,6 +664,299 @@
   $("#sharePhotos").onclick = () =>
     shareCtx && shareCtx.photos && shareFiles(shareCtx.photos, shareCtx.s.name, recipeText(shareCtx.s));
   $("#shareText").onclick = () => shareCtx && copyText(recipeText(shareCtx.s));
+
+  // ---------- Recipe PDF (v2.5) ----------
+  // Same layout as the printed Krieg bases recipe: paint list with "Have it" boxes, then numbered steps per area.
+  // jsPDF and the Cinzel font load only when a PDF is first made.
+  let pdfLib = null;
+  function loadPdfLib() {
+    if (pdfLib) return pdfLib;
+    pdfLib = (async () => {
+      if (!window.jspdf)
+        await new Promise((res, rej) => {
+          const sc = document.createElement("script");
+          sc.src = "jspdf.umd.min.js";
+          sc.onload = res;
+          sc.onerror = rej;
+          document.head.appendChild(sc);
+        });
+      const buf = await (await fetch("cinzel.ttf")).arrayBuffer();
+      let bin = "";
+      const u8 = new Uint8Array(buf);
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      return { jsPDF: window.jspdf.jsPDF, cinzel: btoa(bin) };
+    })().catch((e) => {
+      pdfLib = null;
+      throw e;
+    });
+    return pdfLib;
+  }
+  const PDF_BRANDS = [
+    ["Pro Acryl", "Pro Acryl"],
+    ["Army Painter Fanatic", "AP Fanatic"],
+  ];
+  async function makeRecipePdf(s) {
+    const { jsPDF, cinzel } = await loadPdfLib();
+    const doc = new jsPDF({ unit: "pt", format: "letter" });
+    doc.addFileToVFS("Cinzel.ttf", cinzel);
+    doc.addFont("Cinzel.ttf", "Cinzel", "normal");
+    doc.setProperties({ title: `${s.name} recipe`, creator: "Paint Forge" });
+    const W = 612, H = 792, ML = 40, MR = 40, CW = W - ML - MR;
+    const ACC = "#c0542b", INK = "#25231f", MUT = "#6f6a60", LINE = "#d8d1c2", NOTE = "#f6efe6";
+    // Standard PDF fonts only cover Western characters: swap the few others we might meet.
+    const clean = (t) =>
+      String(t || "")
+        .replace(/[→➔]/g, "->")
+        .replace(/[✓✔]/g, "v")
+        .replace(/[^\x00-\xFF–—‘’“”•…€]/g, "");
+    const font = (f, sz, col, bold) => {
+      doc.setFont(f === "Cinzel" ? "Cinzel" : "helvetica", f === "Cinzel" ? "normal" : bold ? "bold" : "normal");
+      doc.setFontSize(sz);
+      doc.setTextColor(col);
+    };
+    const text = (t, x, y, opt) => doc.text(clean(t), x, y, opt);
+    const wrap = (t, w) => doc.splitTextToSize(clean(t), w);
+    let page = 1;
+    const footer = () => {
+      font("", 7, MUT);
+      text(`${s.name} · Paint Forge recipe`, ML, H - 28);
+      text(`Page ${page}`, W - MR, H - 28, { align: "right" });
+    };
+    const newPage = () => {
+      footer();
+      doc.addPage();
+      page++;
+      return 48;
+    };
+    const swatch = (x, y, hex, sz) => {
+      doc.setFillColor(hex || "#888888");
+      doc.setDrawColor("#9a958b");
+      doc.setLineWidth(0.5);
+      doc.roundedRect(x, y, sz, sz, 3, 3, "FD");
+    };
+    // Real form checkboxes, so the PDF can be ticked in Files or Acrobat; drawn boxes if that fails.
+    let boxN = 0;
+    const box = (x, y, checked) => {
+      doc.setDrawColor(INK);
+      doc.setLineWidth(0.8);
+      doc.rect(x, y, 9, 9);
+      try {
+        const cb = new doc.AcroFormCheckBox();
+        cb.fieldName = `cb${++boxN}`;
+        cb.Rect = [x, y, 9, 9];
+        cb.appearanceState = checked ? "On" : "Off";
+        cb.value = checked ? "On" : "Off";
+        cb.color = ACC;
+        cb.fontSize = 8; // the default auto size draws a clipped tick
+        cb.borderWidth = 0;
+        doc.addField(cb);
+      } catch (e) {
+        if (checked) {
+          doc.setDrawColor(ACC);
+          doc.setLineWidth(1.4);
+          doc.lines([[2, 2.5], [3.5, -5.5]], x + 1.5, y + 4);
+        }
+      }
+    };
+    const section = (y, t) => {
+      font("Cinzel", 13, INK);
+      text(t, ML, y);
+      return y + 16;
+    };
+    const note = (y, t) => {
+      font("", 7.6, "#5f5a51");
+      const ls = wrap(t, CW - 20);
+      const h = ls.length * 10 + 10;
+      if (y + h > H - 50) y = newPage();
+      doc.setFillColor(NOTE);
+      doc.rect(ML, y, CW, h, "F");
+      doc.setFillColor(ACC);
+      doc.rect(ML, y, 2.2, h, "F");
+      font("", 7.6, "#5f5a51");
+      ls.forEach((l, i) => text(l, ML + 10, y + 12 + i * 10));
+      return y + h + 14;
+    };
+    const info = (ref) => {
+      const it = lookup(ref);
+      if (!it) return null;
+      return {
+        name: it.name,
+        brand: it.brand,
+        hex: it.hex,
+        alts: it.p ? it.p.alts || {} : null,
+        own: isOwned(ref),
+      };
+    };
+    const altLine = (i) => {
+      if (!i.alts) return i.brand;
+      const bits = PDF_BRANDS.filter(([b]) => i.alts[b]).map(([b, short]) => `${short}: ${i.alts[b]}`);
+      return bits.join(" · ") || "No listed alternative";
+    };
+    const fit = (t, w) => {
+      t = clean(t);
+      while (t.length > 1 && doc.getTextWidth(t) > w) t = t.slice(0, -2) + "…";
+      return t;
+    };
+
+    // ---- Title
+    let y = 60;
+    const refs = [];
+    s.areas.forEach((a) => a.steps.forEach((st) => refs.includes(st.ref) || refs.push(st.ref)));
+    s.paints.forEach((r) => refs.includes(r) || refs.push(r));
+    const paints = refs.map(info).filter(Boolean);
+    font("Cinzel", 24, INK);
+    wrap(s.name, CW).slice(0, 2).forEach((l, i) => {
+      font("Cinzel", 24, INK);
+      text(l, ML, y + i * 26);
+      if (i) y += 26;
+    });
+    y += 16;
+    const areaCount = s.areas.filter((a) => a.steps.length).length;
+    font("", 9, MUT);
+    text(
+      [areaCount ? `${areaCount} area${areaCount === 1 ? "" : "s"}` : "", `${paints.length} paint${paints.length === 1 ? "" : "s"}`, "from Paint Forge"]
+        .filter(Boolean)
+        .join(" · "),
+      ML,
+      y,
+    );
+    y += 10;
+    doc.setDrawColor(ACC);
+    doc.setLineWidth(1.2);
+    doc.line(ML, y, W - MR, y);
+    y += 26;
+    if (s.notes && s.notes.trim()) {
+      y = section(y, "Notes");
+      y = note(y - 6, s.notes.trim()) + 4;
+    }
+
+    // ---- Paint list
+    if (paints.length) {
+      y = section(y, "Paint List");
+      const cols = [ML, ML + 185, ML + 320, ML + 460];
+      font("", 8, INK, true);
+      ["Paint", PDF_BRANDS[0][0], PDF_BRANDS[1][1], "Have it"].forEach((t, i) => text(t, cols[i], y));
+      y += 5;
+      doc.setDrawColor(INK);
+      doc.setLineWidth(0.8);
+      doc.line(ML, y, W - MR, y);
+      y += 14;
+      paints.forEach((i) => {
+        if (y > H - 60) {
+          y = newPage() + 6;
+        }
+        swatch(ML, y - 9, i.hex, 13);
+        font("", 8.2, INK);
+        text(fit(i.name, 155), ML + 20, y);
+        if (i.alts) {
+          text(fit(i.alts[PDF_BRANDS[0][0]] || "—", 128), cols[1], y);
+          text(fit(i.alts[PDF_BRANDS[1][0]] || "—", 128), cols[2], y);
+        } else {
+          font("", 8.2, MUT);
+          text(fit(i.brand, 128), cols[1], y);
+        }
+        box(cols[3] + 10, y - 7, i.own);
+        doc.setDrawColor(LINE);
+        doc.setLineWidth(0.5);
+        doc.line(ML, y + 7, W - MR, y + 7);
+        y += 18.5;
+      });
+      font("", 6.8, MUT);
+      const disc = wrap(
+        "Swatches are approximate screen colours; real paint and printed colours vary. Ticks show paints marked as owned in Paint Forge when this was made.",
+        CW,
+      );
+      disc.forEach((l, k) => text(l, ML, y + k * 9));
+      y += disc.length * 9 + 26;
+    }
+
+    // ---- Steps, numbered across the whole scheme
+    let n = 1;
+    const lw = CW * 0.55;
+    s.areas
+      .filter((a) => a.steps.length)
+      .forEach((a) => {
+        if (y > H - 160) y = newPage();
+        y = section(y, a.name) + 2;
+        a.steps.forEach((st) => {
+          const i = info(st.ref);
+          font("", 8.2, INK);
+          const dl = st.note ? wrap(st.note, lw - 46) : [];
+          const h = Math.max(14 + dl.length * 11, 30) + 10;
+          if (y + h > H - 50) y = newPage();
+          box(ML + 2, y, false);
+          font("", 9.5, ACC, true);
+          text(String(n++), ML + 18, y + 8);
+          font("", 8.6, INK, true);
+          text(st.role, ML + 44, y + 7);
+          if (/^optional/i.test(st.note || "")) {
+            const tw = doc.getTextWidth(st.role);
+            font("", 7, ACC);
+            text("OPTIONAL", ML + 44 + tw + 6, y + 7);
+          }
+          font("", 8.2, INK);
+          dl.forEach((l, k) => text(l, ML + 44, y + 19 + k * 11));
+          if (i) {
+            swatch(ML + lw + 6, y + 1, i.hex, 16);
+            font("", 8.2, INK, true);
+            text(fit(i.name, CW - lw - 30), ML + lw + 28, y + 7);
+            font("", 6.5, MUT);
+            text(fit(altLine(i), CW - lw - 30), ML + lw + 28, y + 17);
+          }
+          y += h;
+          doc.setDrawColor(LINE);
+          doc.setLineWidth(0.5);
+          doc.line(ML, y - 4, W - MR, y - 4);
+          y += 4;
+        });
+        y += 14;
+      });
+
+    // ---- Room for notes
+    if (y > H - 150) y = newPage();
+    y = section(y, "Your Recipe") + 6;
+    doc.setDrawColor(LINE);
+    doc.setLineWidth(0.6);
+    while (y < H - 70) {
+      doc.line(ML, y, W - MR, y);
+      y += 20;
+    }
+    footer();
+    return doc.output("blob");
+  }
+  $("#sharePdf").onclick = async () => {
+    if (!shareCtx) return;
+    const s = shareCtx.s;
+    const btn = $("#sharePdf");
+    btn.disabled = true;
+    try {
+      const blob = await makeRecipePdf(s);
+      const file = new File([blob], `${slug(s.name)}-recipe.pdf`, { type: "application/pdf" });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: `${s.name} recipe` });
+          return;
+        }
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        if (e.name === "NotAllowedError")
+          return toast("Recipe PDF ready", {
+            label: "Save",
+            fn: () => navigator.share({ files: [file], title: `${s.name} recipe` }).catch(() => {}),
+          });
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) {
+      console.warn("pdf failed", e);
+      toast("Couldn't make the PDF. Check your connection and try again");
+    } finally {
+      btn.disabled = false;
+    }
+  };
 
   // Backups store photos as data URLs so a single JSON file can move everything to a new phone.
   const toDataUrl = (blob) =>
