@@ -1,6 +1,6 @@
 (() => {
   const root = document.querySelector("#app");
-  const APP_VERSION = "2.4.2"; // keep in step with VERSION in sw.js and CHANGELOG.md
+  const APP_VERSION = "2.4.3"; // keep in step with VERSION in sw.js and CHANGELOG.md
   const K = "paintForgeState1";
   const blank = () => ({ owned: {}, custom: [], schemes: [], wish: [], dark: false, view: "type" });
 
@@ -1979,9 +1979,27 @@
       }
       out = { ...state, photos };
     }
-    let a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-    a.download = "paint-forge-backup.json";
+    const day = new Date().toISOString().slice(0, 10);
+    const file = new File([JSON.stringify(out, null, 2)], `paint-forge-backup-${day}.json`, { type: "application/json" });
+    // v2.4.3: on phones, open the share sheet (Save to Files sits in its list) instead of a download preview.
+    const share = async () => {
+      try {
+        await navigator.share({ files: [file], title: "Paint Forge backup" });
+        return "done";
+      } catch (e) {
+        if (e.name === "AbortError") return "done";
+        if (e.name === "NotAllowedError") return "retry"; // the tap expired while photos were prepared
+        return "fail";
+      }
+    };
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      const r = await share();
+      if (r === "done") return;
+      if (r === "retry") return toast("Backup ready", { label: "Save", fn: share });
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
